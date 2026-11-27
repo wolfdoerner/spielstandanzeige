@@ -241,34 +241,35 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
 .ctl-close { width: 40px; padding: 0; font-size: 18px; color: var(--dim); }
 
 /* ================= Alle Spiele: Tabelle wie der Spielbericht auf myTischtennis ================= */
+/* Die Schriftgröße setzt fitOverview(): so groß, dass die Tabelle Breite oder Höhe des Fensters füllt. */
 .overview {
-  width: min(1200px, calc(100% - 24px));
+  --gap: clamp(6px, 1vmin, 14px);
+  width: calc(100% - 2 * var(--gap));
   margin: 0 auto;
-  padding: 16px 0 24px;
-  font-size: clamp(15px, min(1.9vw, 2.7vh), 30px);
+  padding: var(--gap) 0;
+  font-size: 16px;
 }
-.ov-card { padding: clamp(10px, 1.6vw, 20px) clamp(10px, 1.8vw, 24px); }
-.ov-table { width: 100%; border-collapse: collapse; line-height: 1.3; table-layout: fixed; }
-.ov-table .c-no { width: 3em; }
-.ov-table .c-num { width: 2.9em; }
-.ov-table .c-sum { width: 3.4em; }
+.ov-card { padding: 0.45em 0.7em 0.35em; }
+.ov-table { width: 100%; border-collapse: collapse; line-height: 1.3; --rp: 0.45em; }
+.ov-table .c-num { width: 2.7em; }
+.ov-table .c-sum { width: 3em; }
 .ov-table th {
   padding: 2px 0.45em 0.55em; text-align: left; vertical-align: bottom;
   color: var(--text); font-weight: 600;
 }
 .ov-table th.ov-team { font-weight: 700; }
-.ov-table td { padding: 0.5em 0.3em; color: var(--muted); vertical-align: middle; }
+.ov-table td { padding: var(--rp) 0.35em; color: var(--muted); vertical-align: middle; }
 .ov-table tbody tr:nth-child(odd) { background: var(--surface-2); }
 .ov-table tbody tr td:first-child { border-radius: 8px 0 0 8px; }
 .ov-table tbody tr td:last-child { border-radius: 0 8px 8px 0; }
 .ov-table .num { text-align: center; white-space: nowrap; }
 .ov-table .ov-no { white-space: nowrap; font-size: 0.8em; }
-.ov-table .ov-player { width: auto; }
+.ov-table .ov-player, .ov-table th.ov-team { white-space: nowrap; }
 .ov-table .is-winner { color: var(--text); font-weight: 700; }
 .ov-table .ov-total { font-weight: 700; color: var(--text); }
 .ov-table .is-live-set { color: var(--teal-ink); }
 .ov-table .is-live-set span {
-  display: inline-block; padding: 0 0.4em; border-radius: var(--radius-pill);
+  display: inline-block; padding: 0 0.2em; border-radius: var(--radius-pill);
   background: var(--teal); font-weight: 700;
 }
 .ov-table tr.is-live .ov-no { color: var(--cyan); font-weight: 700; }
@@ -278,10 +279,10 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
 }
 .ov-table tfoot .ov-label { text-align: right; }
 .ov-empty { color: var(--muted); padding: 24px 4px; }
-.ov-note { margin-top: 6px; text-align: right; color: var(--muted); font-size: 12px; }
+.ov-note { margin-top: 0.2em; text-align: right; color: var(--muted); font-size: 0.55em; }
+.ov-note:empty { display: none; }
 @media (max-width: 640px) {
-  .ov-table .ov-no, .ov-table .c-no { display: none; }
-  .ov-table .c-no { width: 0; }
+  .ov-table .ov-no { display: none; }
   .ov-table th, .ov-table td { padding-inline: 0.25em; }
 }
 
@@ -338,7 +339,7 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
   <section class="card ov-card">
     <table class="ov-table nums">
       <colgroup>
-        <col class="c-no"><col><col>
+        <col><col><col>
         <col class="c-num"><col class="c-num"><col class="c-num"><col class="c-num"><col class="c-num">
         <col class="c-sum"><col class="c-sum">
       </colgroup>
@@ -626,6 +627,48 @@ function cell(className, text) {
   return td;
 }
 
+// Sucht die größte Schrift, bei der die Tabelle ins Fenster passt: kein Name abgeschnitten,
+// keine Zahl zu breit, und die Ansicht nicht höher als das Fenster.
+function overviewFits(root) {
+  if (root.getBoundingClientRect().height > innerHeight) return false;
+  const card = root.querySelector(".ov-card");
+  return card.scrollWidth <= card.clientWidth + 1;
+}
+function fitOverview(force = false) {
+  const root = $("overview");
+  if (root.hidden) return;
+  const key = `${innerWidth}x${innerHeight}|${root.querySelector(".ov-table").innerText.replace(/\d/g, "0")}`;
+  if (!force && root.dataset.fit === key) return;
+  const table = root.querySelector(".ov-table");
+  table.style.removeProperty("--rp");
+  let low = 10, high = 200;
+  while (high - low > 0.5) {
+    const mid = (low + high) / 2;
+    root.style.fontSize = `${mid}px`;
+    if (overviewFits(root)) low = mid; else high = mid;
+  }
+  root.style.fontSize = `${Math.floor(low)}px`;
+  // Bleibt Höhe übrig (die Breite war die Grenze), wachsen die Zeilenabstände bis zum unteren Rand.
+  const rows = table.querySelectorAll("tbody tr").length;
+  const cellPad = table.querySelector("tbody td");
+  if (rows > 0 && cellPad) {
+    let pad = parseFloat(getComputedStyle(cellPad).paddingTop) || 0;
+    const maxPad = Math.floor(low) * 1.2;
+    for (let pass = 0; pass < 3; pass++) {
+      const spare = innerHeight - root.getBoundingClientRect().height;
+      if (spare < 2 || pad >= maxPad) break;
+      pad = Math.min(maxPad, pad + Math.floor(spare / (rows * 2) * 10) / 10);
+      table.style.setProperty("--rp", `${pad}px`);
+    }
+    while (pad > 0 && root.getBoundingClientRect().height > innerHeight) {
+      pad -= 0.5;
+      table.style.setProperty("--rp", `${pad}px`);
+    }
+  }
+  root.dataset.fit = key;
+}
+addEventListener("resize", () => fitOverview(true));
+
 function renderOverview() {
   const t = now();
   const root = $("overview");
@@ -645,6 +688,7 @@ function renderOverview() {
       : "Noch kein Spiel begonnen.");
     empty.hidden = false;
     fill(root, "note", "");
+    fitOverview();
     return;
   }
   empty.hidden = true;
@@ -691,6 +735,7 @@ function renderOverview() {
   fill(foot, "sets", `${sum.setsHome}:${sum.setsGuest}`);
   fill(foot, "games", `${meeting.score?.home ?? total.home}:${meeting.score?.guest ?? total.guest}`);
   fill(root, "note", running ? "Bälle ohne den laufenden Satz" : "");
+  fitOverview();
   document.title = `${meeting.homeTeam ?? ""} ${meeting.score?.home ?? 0}:${meeting.score?.guest ?? 0} ${meeting.guestTeam ?? ""}`;
 }
 
