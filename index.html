@@ -240,97 +240,49 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
 }
 .ctl-close { width: 40px; padding: 0; font-size: 18px; color: var(--dim); }
 
-/* ================= Alle Spiele ================= */
+/* ================= Alle Spiele: Tabelle wie der Spielbericht auf myTischtennis ================= */
 .overview {
-  width: min(1100px, calc(100% - 24px));
+  width: min(1200px, calc(100% - 24px));
   margin: 0 auto;
   padding: 16px 0 24px;
-  display: flex; flex-direction: column; gap: 12px;
-  --set-w: clamp(30px, 4.6vw, 48px);
-  --sum-w: clamp(40px, 6vw, 64px);
+  font-size: clamp(15px, min(1.9vw, 2.7vh), 30px);
 }
-.ov-title {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center; gap: 12px; padding: 0 4px; padding-right: 180px;
-  font-size: clamp(16px, 2vw, 22px); font-weight: 700; line-height: 1.2;
+.ov-card { padding: clamp(10px, 1.6vw, 20px) clamp(10px, 1.8vw, 24px); }
+.ov-table { width: 100%; border-collapse: collapse; line-height: 1.3; table-layout: fixed; }
+.ov-table .c-no { width: 3em; }
+.ov-table .c-num { width: 2.9em; }
+.ov-table .c-sum { width: 3.4em; }
+.ov-table th {
+  padding: 2px 0.45em 0.55em; text-align: left; vertical-align: bottom;
+  color: var(--text); font-weight: 600;
 }
-.ov-title .ov-guest { text-align: right; }
-.ov-title .ov-vs { color: var(--muted); font-weight: 600; font-size: 0.8em; }
-.ov-list { display: flex; flex-direction: column; gap: 12px; }
+.ov-table th.ov-team { font-weight: 700; }
+.ov-table td { padding: 0.5em 0.3em; color: var(--muted); vertical-align: middle; }
+.ov-table tbody tr:nth-child(odd) { background: var(--surface-2); }
+.ov-table tbody tr td:first-child { border-radius: 8px 0 0 8px; }
+.ov-table tbody tr td:last-child { border-radius: 0 8px 8px 0; }
+.ov-table .num { text-align: center; white-space: nowrap; }
+.ov-table .ov-no { white-space: nowrap; font-size: 0.8em; }
+.ov-table .ov-player { width: auto; }
+.ov-table .is-winner { color: var(--text); font-weight: 700; }
+.ov-table .ov-total { font-weight: 700; color: var(--text); }
+.ov-table .is-live-set { color: var(--teal-ink); }
+.ov-table .is-live-set span {
+  display: inline-block; padding: 0 0.4em; border-radius: var(--radius-pill);
+  background: var(--teal); font-weight: 700;
+}
+.ov-table tr.is-live .ov-no { color: var(--cyan); font-weight: 700; }
+.ov-table tfoot td {
+  padding-top: 0.7em; color: var(--text); font-weight: 700; font-size: 1.15em;
+  border-top: 2px solid var(--border);
+}
+.ov-table tfoot .ov-label { text-align: right; }
 .ov-empty { color: var(--muted); padding: 24px 4px; }
-
-.mb { padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; }
-.mb-head { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; line-height: 1.4; }
-.mb-board {
-  display: grid; grid-template-columns: clamp(52px, 7vw, 72px) minmax(0, 1fr);
-  grid-template-rows: auto auto auto; gap: 4px 8px;
-}
-.mb-table {
-  grid-column: 1; grid-row: 2 / span 2;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  border-radius: 8px; background: var(--sb-table-bg); color: var(--sb-table-ink); font-weight: 700;
-}
-.mb-table-label { font-size: 11px; line-height: 1.2; letter-spacing: 0.05em; text-transform: uppercase; }
-.mb-table-no { font-size: clamp(28px, 4vw, 40px); line-height: 1; }
-.mb-board.no-table { grid-template-columns: minmax(0, 1fr); }
-.mb-board.no-table .mb-table { display: none; }
-.mb-heads, .mb-row { grid-column: -2 / -1; }
-.mb-heads { display: flex; color: var(--muted); font-size: 11px; line-height: 1.4; text-align: center; }
-.mb-heads .sp { flex: 1 1 auto; }
-.mb-heads .c { flex: none; width: var(--set-w); }
-.mb-heads .s, .mb-heads .p { flex: none; width: var(--sum-w); }
-.mb-row {
-  display: flex; min-height: clamp(48px, 6.4vw, 62px); overflow: hidden; border-radius: 8px; color: #fff;
-  background: linear-gradient(var(--sb-name-top), var(--sb-name-bottom));
-}
-.mb-player {
-  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center;
-  padding: 4px 14px 4px 16px;
-}
-.mb-name {
-  font-size: clamp(16px, 2.3vw, 24px); font-weight: 700; line-height: 1.1;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.mb-team {
-  color: rgba(255, 255, 255, 0.8); font-size: 12px; font-weight: 600; line-height: 1.4;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.mb-cells { display: flex; flex: none; }
-.mb-cell {
-  width: var(--set-w); display: flex; align-items: center; justify-content: center;
-  border-left: 1px solid var(--sb-divider);
-  color: rgba(255, 255, 255, 0.5); font-size: clamp(15px, 2vw, 20px); font-weight: 700;
-}
-.mb-cell.is-won { color: #fff; }
-.mb-sets, .mb-points {
-  flex: none; width: var(--sum-w); display: flex; align-items: center; justify-content: center;
-  border-left: 1px solid var(--sb-divider); font-weight: 700; line-height: 1;
-}
-.mb-sets { background: var(--sb-sets); font-size: clamp(22px, 3vw, 30px); }
-.mb-points { background: var(--sb-points); font-size: clamp(22px, 3vw, 30px); }
-.mb-row.is-winner .mb-sets { background: var(--teal); color: var(--teal-ink); }
-.mb.is-finished .mb-points, .mb.is-finished .mb-heads .p { display: none; }
-.mb.is-finished .mb-row:not(.is-winner) .mb-sets { background: transparent; }
-.mb.is-finished:has(.is-winner) .mb-row:not(.is-winner) :is(.mb-name, .mb-sets) { color: rgba(255, 255, 255, 0.75); }
-.mb.is-live .tc-name { background: var(--teal); color: var(--teal-ink); }
-
-.ov-sum {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center; gap: 12px 24px; padding: 18px 24px;
-}
-.ov-sum .mh-name { font-size: clamp(16px, 2.4vw, 26px); }
-.sum-stats { display: flex; gap: clamp(16px, 4vw, 48px); }
-.sum-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.sum-label { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
-.sum-value { font-size: clamp(26px, 4.4vw, 48px); font-weight: 700; line-height: 1; white-space: nowrap; }
-.sum-value .result-sep { padding: 0 6px; }
-.sum-stat.is-main .sum-value { font-size: clamp(34px, 6vw, 64px); }
-.sum-note { grid-column: 1 / -1; text-align: center; color: var(--muted); font-size: 12px; }
+.ov-note { margin-top: 6px; text-align: right; color: var(--muted); font-size: 12px; }
 @media (max-width: 640px) {
-  .ov-sum { grid-template-columns: 1fr 1fr; }
-  .ov-sum .sum-stats { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
-  .ov-sum .mh-guest { text-align: right; }
-  .mb-team { display: none; }
+  .ov-table .ov-no, .ov-table .c-no { display: none; }
+  .ov-table .c-no { width: 0; }
+  .ov-table th, .ov-table td { padding-inline: 0.25em; }
 }
 
 /* Hochformat: Tafel enger, Namen über den Balken bleiben lesbar */
@@ -383,22 +335,36 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
 
 <!-- ================= Alle Spiele ================= -->
 <main id="overview" class="overview" hidden>
-  <header class="ov-title">
-    <span data-f="homeTeam"></span>
-    <span class="ov-vs">gegen</span>
-    <span class="ov-guest" data-f="guestTeam"></span>
-  </header>
-  <div id="ov-list" class="ov-list"></div>
-  <p id="ov-empty" class="ov-empty" hidden></p>
-  <section id="ov-sum" class="card ov-sum">
-    <span class="mh-name" data-f="homeTeam"></span>
-    <div class="sum-stats">
-      <div class="sum-stat is-main"><span class="sum-label">Spiele</span><span class="sum-value nums"><span data-f="gamesHome"></span><span class="result-sep">:</span><span data-f="gamesGuest"></span></span></div>
-      <div class="sum-stat"><span class="sum-label">Sätze</span><span class="sum-value nums"><span data-f="setsHome"></span><span class="result-sep">:</span><span data-f="setsGuest"></span></span></div>
-      <div class="sum-stat"><span class="sum-label">Bälle</span><span class="sum-value nums"><span data-f="ballsHome"></span><span class="result-sep">:</span><span data-f="ballsGuest"></span></span></div>
-    </div>
-    <span class="mh-name mh-guest" data-f="guestTeam"></span>
-    <p class="sum-note" data-f="note"></p>
+  <section class="card ov-card">
+    <table class="ov-table nums">
+      <colgroup>
+        <col class="c-no"><col><col>
+        <col class="c-num"><col class="c-num"><col class="c-num"><col class="c-num"><col class="c-num">
+        <col class="c-sum"><col class="c-sum">
+      </colgroup>
+      <thead>
+        <tr>
+          <th class="ov-no"></th>
+          <th class="ov-team ov-player" data-f="homeTeam"></th>
+          <th class="ov-team ov-player" data-f="guestTeam"></th>
+          <th class="num">1.</th><th class="num">2.</th><th class="num">3.</th><th class="num">4.</th><th class="num">5.</th>
+          <th class="num">Sätze</th>
+          <th class="num">Spiele</th>
+        </tr>
+      </thead>
+      <tbody id="ov-rows"></tbody>
+      <tfoot id="ov-foot">
+        <tr>
+          <td class="ov-no"></td>
+          <td colspan="2" class="ov-label">Bälle</td>
+          <td colspan="5" class="num" data-f="balls"></td>
+          <td class="num" data-f="sets"></td>
+          <td class="num" data-f="games"></td>
+        </tr>
+      </tfoot>
+    </table>
+    <p id="ov-empty" class="ov-empty" hidden></p>
+    <p class="ov-note" data-f="note"></p>
   </section>
 </main>
 
@@ -408,30 +374,6 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
   <button id="back" class="ctl ctl-close" type="button" title="Andere Begegnung wählen" aria-label="Andere Begegnung wählen">✕</button>
 </div>
 
-<template id="tpl-board">
-  <section class="card mb">
-    <div class="mb-head">
-      <span class="tc-name" data-f="name"></span>
-      <span data-f="info"></span>
-    </div>
-    <div class="mb-board">
-      <div class="mb-table"><span class="mb-table-label">Tisch</span><span class="mb-table-no nums" data-f="table"></span></div>
-      <div class="mb-heads"><span class="sp"></span><span class="c">1.</span><span class="c">2.</span><span class="c">3.</span><span class="c">4.</span><span class="c">5.</span><span class="s">Sätze</span><span class="p">Punkte</span></div>
-      <div class="mb-row" data-side="home">
-        <span class="mb-player"><span class="mb-name" data-f="name"></span><span class="mb-team" data-f="team"></span></span>
-        <span class="mb-cells"></span>
-        <span class="mb-sets nums" data-f="sets"></span>
-        <span class="mb-points nums" data-f="points"></span>
-      </div>
-      <div class="mb-row" data-side="guest">
-        <span class="mb-player"><span class="mb-name" data-f="name"></span><span class="mb-team" data-f="team"></span></span>
-        <span class="mb-cells"></span>
-        <span class="mb-sets nums" data-f="sets"></span>
-        <span class="mb-points nums" data-f="points"></span>
-      </div>
-    </div>
-  </section>
-</template>
 
 <template id="tpl-table">
   <section class="card table-card">
@@ -670,7 +612,6 @@ function renderDisplay() {
 
 // ---------------- Alle Spiele ----------------
 
-const kindOf = (name) => (/^D/i.test(name) ? "Doppel" : "Einzel");
 const finishedSets = (m) => (m.sets ?? []).filter(Boolean);
 // Reihenfolge wie gespielt: nach Spielbeginn, sonst nach Name.
 function compareByStart(a, b) {
@@ -678,90 +619,78 @@ function compareByStart(a, b) {
     || a.name.localeCompare(b.name, "de", { numeric: true });
 }
 
-function renderBoardRow(row, match, key, team, finished) {
-  const players = key === "home" ? match.homePlayers : match.guestPlayers;
-  const index = key === "home" ? 0 : 1;
-  fill(row, "name", playerLabel(players, team));
-  fill(row, "team", team ?? "");
-  fill(row, "sets", String(sts(match[key])));
-  fill(row, "points", finished ? "" : String(pts(match[key])));
-  row.classList.toggle("is-winner", match.winner === key);
-  const sets = finishedSets(match);
-  const cells = row.querySelector(".mb-cells");
-  const count = Math.max(5, sets.length);
-  while (cells.children.length < count) {
-    cells.append(Object.assign(document.createElement("span"), { className: "mb-cell nums" }));
-  }
-  [...cells.children].forEach((cell, i) => {
-    const result = sets[i];
-    setText(cell, result ? String(result[index]) : "");
-    cell.classList.toggle("is-won", Boolean(result) && result[index] > result[1 - index]);
-  });
+function cell(className, text) {
+  const td = document.createElement("td");
+  td.className = className;
+  td.textContent = text;
+  return td;
 }
 
-const boards = new Map();
 function renderOverview() {
   const t = now();
   const root = $("overview");
   const found = selectedId != null ? findMeeting(selectedId) : null;
-  const list = $("ov-list");
+  const rows = $("ov-rows");
   const empty = $("ov-empty");
-  if (!found) {
-    for (const f of ["homeTeam", "guestTeam"]) fill(root, f, "");
-    list.replaceChildren();
-    boards.clear();
-    setText(empty, state.loaded ? "Für diese Begegnung gibt es heute noch keine Livedaten." : "Spiele werden geladen …");
+  const foot = $("ov-foot");
+  const meeting = found?.meeting;
+  fill(root, "homeTeam", meeting?.homeTeam ?? "Heim");
+  fill(root, "guestTeam", meeting?.guestTeam ?? "Gast");
+  const matches = [...(meeting?.matches ?? [])].sort(compareByStart);
+  if (!meeting || matches.length === 0) {
+    rows.replaceChildren();
+    foot.hidden = true;
+    setText(empty, !meeting
+      ? (state.loaded ? "Für diese Begegnung gibt es heute noch keine Livedaten." : "Spiele werden geladen …")
+      : "Noch kein Spiel begonnen.");
     empty.hidden = false;
-    $("ov-sum").hidden = true;
+    fill(root, "note", "");
     return;
   }
-  const { meeting } = found;
-  fill(root, "homeTeam", meeting.homeTeam ?? "");
-  fill(root, "guestTeam", meeting.guestTeam ?? "");
-  const matches = [...(meeting.matches ?? [])].sort(compareByStart);
-  empty.hidden = matches.length > 0;
-  setText(empty, "Noch kein Spiel begonnen.");
+  empty.hidden = true;
+  foot.hidden = false;
 
-  // Karten wiederverwenden, damit beim Aktualisieren nichts springt.
-  const wanted = new Set(matches.map((m) => m.name));
-  for (const [name, el] of boards) if (!wanted.has(name)) { el.remove(); boards.delete(name); }
-  matches.forEach((match, i) => {
-    let card = boards.get(match.name);
-    if (!card) {
-      card = $("tpl-board").content.firstElementChild.cloneNode(true);
-      boards.set(match.name, card);
-    }
-    if (list.children[i] !== card) list.insertBefore(card, list.children[i] ?? null);
-    const phase = viewPhase(match, t);
-    const finished = phase === "finished";
-    card.className = `card mb is-${phase}`;
-    fill(card, "name", match.name);
-    const alert = alertText(match, phase, t);
-    fill(card, "info", [kindOf(match.name), phaseText(match, phase), alert].filter(Boolean).join(" · "));
-    const board = card.querySelector(".mb-board");
-    board.classList.toggle("no-table", match.table == null);
-    fill(card, "table", match.table == null ? "" : String(match.table));
-    renderBoardRow(card.querySelector('[data-side="home"]'), match, "home", meeting.homeTeam, finished);
-    renderBoardRow(card.querySelector('[data-side="guest"]'), match, "guest", meeting.guestTeam, finished);
-  });
-
-  // Summen: Spiele aus dem Stand der Begegnung, Sätze und Bälle aus allen beendeten Sätzen.
+  const total = { home: 0, guest: 0 };
   const sum = { setsHome: 0, setsGuest: 0, ballsHome: 0, ballsGuest: 0 };
-  for (const match of matches) {
+  let running = false;
+  const built = matches.map((match) => {
+    const phase = viewPhase(match, t);
+    const live = phase !== "finished";
+    if (match.winner === "home" || match.winner === "guest") total[match.winner] += 1;
     sum.setsHome += sts(match.home);
     sum.setsGuest += sts(match.guest);
-    for (const [home, guest] of finishedSets(match)) {
-      sum.ballsHome += home;
-      sum.ballsGuest += guest;
+    const sets = finishedSets(match);
+    for (const [h, g] of sets) { sum.ballsHome += h; sum.ballsGuest += g; }
+
+    const tr = document.createElement("tr");
+    if (live) tr.className = "is-live";
+    tr.append(cell("ov-no", match.name));
+    const home = cell("ov-player", playerLabel(match.homePlayers, meeting.homeTeam));
+    const guest = cell("ov-player", playerLabel(match.guestPlayers, meeting.guestTeam));
+    if (match.winner === "home") home.classList.add("is-winner");
+    if (match.winner === "guest") guest.classList.add("is-winner");
+    tr.append(home, guest);
+    // Laufender Satz: der aktuelle Punktestand steht hervorgehoben in der nächsten Satzspalte.
+    const liveSet = live && phase === "live" && !betweenSets(match) ? sets.length : -1;
+    if (liveSet >= 0) running = true;
+    for (let i = 0; i < 5; i++) {
+      if (sets[i]) tr.append(cell("num", `${sets[i][0]}:${sets[i][1]}`));
+      else if (i === liveSet) {
+        const td = cell("num is-live-set", "");
+        td.append(Object.assign(document.createElement("span"), { textContent: `${pts(match.home)}:${pts(match.guest)}` }));
+        tr.append(td);
+      } else tr.append(cell("num", ""));
     }
-  }
-  const sumCard = $("ov-sum");
-  sumCard.hidden = false;
-  fill(sumCard, "gamesHome", String(meeting.score?.home ?? 0));
-  fill(sumCard, "gamesGuest", String(meeting.score?.guest ?? 0));
-  for (const [k, v] of Object.entries(sum)) fill(sumCard, k, String(v));
-  const running = matches.some((m) => !isDecided(m) && atTable(m, t));
-  fill(sumCard, "note", running ? "Bälle ohne den laufenden Satz" : "");
+    tr.append(cell("num", `${sts(match.home)}:${sts(match.guest)}`));
+    tr.append(cell("num ov-total", match.winner ? `${total.home}:${total.guest}` : ""));
+    return tr;
+  });
+  rows.replaceChildren(...built);
+
+  fill(foot, "balls", `${sum.ballsHome}:${sum.ballsGuest}`);
+  fill(foot, "sets", `${sum.setsHome}:${sum.setsGuest}`);
+  fill(foot, "games", `${meeting.score?.home ?? total.home}:${meeting.score?.guest ?? total.guest}`);
+  fill(root, "note", running ? "Bälle ohne den laufenden Satz" : "");
   document.title = `${meeting.homeTeam ?? ""} ${meeting.score?.home ?? 0}:${meeting.score?.guest ?? 0} ${meeting.guestTeam ?? ""}`;
 }
 
