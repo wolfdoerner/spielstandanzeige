@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fafafa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Spielstand">
+<title>Spielstandanzeige</title>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap">
+<style>
+/* Farben, Rundungen und Schatten wie die Spielanalyse auf myTischtennis (SCORIX, Hell-Mode). */
+:root {
+  --cyan: #0073a0;
+  --teal: #71d2d6;
+  --teal-ink: #153b6e;
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --surface-2: #f0f0f0;
+  --border: #e5e7eb;
+  --text: #153b6e;
+  --muted: #505056;
+  --dim: #66666d;
+  --sb-table-bg: #71d2d6;
+  --sb-table-ink: #153b6e;
+  --sb-name-top: #1b4a86;
+  --sb-name-bottom: #153b6e;
+  --sb-sets: #0f2e57;
+  --sb-points: #0b2447;
+  --sb-divider: rgba(255, 255, 255, 0.14);
+  --radius-card: 12px;
+  --radius-pill: 50px;
+  --card-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+  --font-sans: "General Sans", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bg); }
+body {
+  min-height: 100vh; min-height: 100dvh;
+  font-family: var(--font-sans);
+  font-size: 16px; line-height: 1.55;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+h1, h2, p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+.nums { font-variant-numeric: tabular-nums; }
+.card {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+}
+.live-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(11, 154, 197, 0.5); }
+  70% { box-shadow: 0 0 0 7px rgba(11, 154, 197, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(11, 154, 197, 0); }
+}
+
+/* ================= Auswahl ================= */
+.setup {
+  width: min(900px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 28px 0 56px;
+  display: flex; flex-direction: column; gap: 20px;
+}
+.setup h1 { font-size: 28px; font-weight: 700; line-height: 1.15; }
+.setup-intro { color: var(--muted); font-size: 15px; }
+.setup .card { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.setup h2 { font-size: 18px; font-weight: 700; }
+.field-label { color: var(--muted); font-size: 13px; font-weight: 600; }
+.url-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.url-input {
+  flex: 1 1 320px; min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  background: #fff; font-size: 16px;
+}
+.url-input:focus { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.btn {
+  padding: 12px 22px; border: 0; border-radius: var(--radius-pill);
+  background: var(--teal); color: var(--teal-ink);
+  font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn-ghost { background: var(--surface-2); color: var(--text); }
+.hint { color: var(--muted); font-size: 13px; min-height: 1.4em; }
+.hint.is-error { color: #b42318; }
+.preview-frame {
+  width: 100%; height: 420px; border: 1px solid var(--border);
+  border-radius: 10px; background: #fff;
+}
+.meeting-list { display: flex; flex-direction: column; gap: 8px; }
+.meeting-pick {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 4px 16px;
+  width: 100%; padding: 12px 16px; text-align: left;
+  border: 1px solid var(--border); border-radius: 10px; background: #fff; cursor: pointer;
+}
+.meeting-pick:hover, .meeting-pick.is-selected { background: rgba(113, 210, 214, 0.22); border-color: var(--teal); }
+.mp-group { grid-column: 1 / -1; color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.mp-group .live-dot { color: var(--cyan); width: 7px; height: 7px; animation: live-pulse 1.8s ease-out infinite; }
+.mp-team { font-weight: 700; font-size: 15px; line-height: 1.25; }
+.mp-guest { text-align: right; }
+.mp-score { font-weight: 700; font-size: 20px; }
+.empty-note { color: var(--muted); font-size: 14px; }
+
+/* ================= Anzeige ================= */
+.display {
+  height: 100vh; height: 100dvh;
+  display: grid; grid-template-rows: 1fr 1fr 1fr;
+  gap: clamp(8px, 1.6vmin, 20px);
+  padding: clamp(8px, 1.6vmin, 20px);
+  padding-left: max(clamp(8px, 1.6vmin, 20px), env(safe-area-inset-left));
+  padding-right: max(clamp(8px, 1.6vmin, 20px), env(safe-area-inset-right));
+  overflow: hidden;
+  cursor: default;
+  --u: min(1vw, 1.9vh);
+}
+
+/* Zeile 1: Begegnung wie der Kopf der Spielanalyse */
+.meeting-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 0 calc(3 * var(--u));
+  padding: calc(2 * var(--u)) calc(3.5 * var(--u));
+  min-height: 0;
+}
+.mh-name {
+  font-size: calc(3.8 * var(--u)); font-weight: 700; line-height: 1.1;
+  overflow-wrap: break-word; hyphens: manual; text-wrap: balance;
+}
+.mh-guest { text-align: right; }
+.mh-center { display: flex; flex-direction: column; align-items: center; gap: calc(0.6 * var(--u)); }
+.mh-score { font-size: calc(13 * var(--u)); font-weight: 700; line-height: 1; white-space: nowrap; }
+.result-sep { padding: 0 calc(1.2 * var(--u)); color: rgba(21, 59, 110, 0.45); }
+.mh-status {
+  display: flex; align-items: center; gap: 6px;
+  color: var(--muted); font-size: calc(1.7 * var(--u)); font-weight: 600; line-height: 1.3;
+}
+.mh-status .live-dot { display: none; width: calc(0.9 * var(--u)); height: calc(0.9 * var(--u)); }
+.meeting-head.is-live .mh-status { color: var(--cyan); }
+.meeting-head.is-live .mh-status .live-dot { display: block; animation: live-pulse 1.8s ease-out infinite; }
+
+/* Zeilen 2 und 3: Tafel je Tisch, Heim links, Gast gespiegelt rechts */
+.table-card {
+  display: grid;
+  grid-template-columns: calc(11 * var(--u)) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: calc(1 * var(--u)) calc(1 * var(--u));
+  padding: calc(1.6 * var(--u)) calc(2 * var(--u));
+  min-height: 0;
+}
+.tc-head {
+  grid-column: 2 / -1; grid-row: 1;
+  display: flex; align-items: center; justify-content: center; gap: calc(1.2 * var(--u));
+  color: var(--muted); font-size: calc(1.7 * var(--u)); line-height: 1.3; min-height: 1.3em;
+}
+.tc-name {
+  padding: 2px calc(1.2 * var(--u)); border-radius: var(--radius-pill);
+  background: rgba(21, 59, 110, 0.08); color: var(--text); font-weight: 700; white-space: nowrap;
+}
+.tc-alert {
+  padding: 2px calc(1.2 * var(--u)); border-radius: var(--radius-pill);
+  background: var(--cyan); color: #fff; font-weight: 700; white-space: nowrap;
+}
+.tc-alert:empty, .tc-name:empty { display: none; }
+.tc-table {
+  grid-column: 1; grid-row: 1 / -1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 8px; background: var(--sb-table-bg); color: var(--sb-table-ink); font-weight: 700;
+}
+.tc-table-label { font-size: calc(1.6 * var(--u)); line-height: 1.2; letter-spacing: 0.05em; text-transform: uppercase; }
+.tc-table-no { font-size: calc(7 * var(--u)); line-height: 1; }
+.bar {
+  grid-row: 2;
+  display: flex; min-width: 0; overflow: hidden;
+  border-radius: 8px; color: #fff;
+  background: linear-gradient(var(--sb-name-top), var(--sb-name-bottom));
+}
+.bar-guest { flex-direction: row-reverse; }
+.bar-player {
+  display: flex; flex: 1 1 auto; align-items: center; gap: calc(1.2 * var(--u));
+  min-width: 0; padding: 0 calc(1.6 * var(--u));
+}
+.bar-guest .bar-player { flex-direction: row-reverse; text-align: right; }
+.bar-name {
+  font-size: calc(3 * var(--u)); font-weight: 700; line-height: 1.1;
+  min-width: 0; overflow: hidden; overflow-wrap: normal;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.bar-player { overflow: hidden; }
+.bar-name.is-double { font-size: calc(2.5 * var(--u)); }
+.serve {
+  flex: none; width: calc(1.6 * var(--u)); height: calc(1.6 * var(--u));
+  margin-left: auto; border-radius: 50%; background: #fff; opacity: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.bar-guest .serve { margin-left: 0; margin-right: auto; }
+.bar.is-serving .serve { opacity: 1; }
+.bar-sets, .bar-points {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  border-left: 1px solid var(--sb-divider); font-weight: 700; line-height: 1;
+}
+.bar-guest .bar-sets, .bar-guest .bar-points { border-left: 0; border-right: 1px solid var(--sb-divider); }
+.bar-sets { width: calc(6.5 * var(--u)); background: var(--sb-sets); font-size: calc(5 * var(--u)); }
+.bar-points { width: calc(9.5 * var(--u)); background: var(--sb-points); font-size: calc(7.5 * var(--u)); }
+.bar.is-winner .bar-sets { background: var(--teal); color: var(--teal-ink); }
+.table-card.is-finished .bar-points, .table-card.is-finished .serve { display: none; }
+.table-card.is-finished .bar:not(.is-winner) .bar-sets { background: transparent; }
+.table-card.is-finished .bar:not(.is-winner) .bar-name { color: rgba(255, 255, 255, 0.75); }
+.table-card.is-paused .bar { opacity: 0.55; }
+/* Kein Spiel am Tisch: die Zeile bleibt leer, nur die Tischnummer hält den Platz. */
+.table-card.is-empty .bar, .table-card.is-empty .tc-head > * { visibility: hidden; }
+.table-card.is-empty .tc-table { opacity: 0.35; }
+
+.offline {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+  padding: 6px 16px; border-radius: var(--radius-pill);
+  background: var(--text); color: #fff; font-size: 14px; font-weight: 600;
+  box-shadow: var(--card-shadow);
+}
+body.is-offline .display > .card { opacity: 0.6; }
+.back {
+  position: fixed; top: 6px; right: 8px;
+  width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--dim); font-size: 22px; cursor: pointer;
+  opacity: 0; transition: opacity 0.3s;
+}
+.display:hover ~ .back, .back:hover, .back:focus-visible, body.show-controls .back { opacity: 1; }
+
+/* Hochformat: Tafel enger, Namen über den Balken bleiben lesbar */
+@media (orientation: portrait) {
+  .display { --u: min(1.25vw, 1.4vh); }
+  .table-card { grid-template-columns: calc(9 * var(--u)) minmax(0, 1fr) minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- ================= Auswahl ================= -->
+<main id="setup" class="setup">
+  <h1>Spielstandanzeige</h1>
+  <p class="setup-intro">Spielanalyse auf myTischtennis auswählen und auf die Hallenanzeige umschalten.</p>
+
+  <section class="card">
+    <label class="field-label" for="url">Link zur Spielanalyse</label>
+    <div class="url-row">
+      <input id="url" class="url-input" type="url" inputmode="url" autocomplete="off"
+             placeholder="https://www.mytischtennis.de/spielanalyse/16198966">
+      <button id="start" class="btn" type="button" disabled>Ergebnisübersicht anzeigen</button>
+    </div>
+    <p id="url-hint" class="hint"></p>
+    <div class="url-row">
+      <button id="toggle-preview" class="btn btn-ghost" type="button" disabled>Spielanalyse ansehen</button>
+    </div>
+    <iframe id="preview" class="preview-frame" title="Spielanalyse auf myTischtennis" hidden></iframe>
+  </section>
+
+  <section class="card">
+    <h2>Heutige Begegnungen</h2>
+    <div id="meeting-list" class="meeting-list"></div>
+    <p id="meeting-empty" class="empty-note">Begegnungen werden geladen …</p>
+  </section>
+</main>
+
+<!-- ================= Anzeige ================= -->
+<main id="display" class="display" hidden>
+  <section id="meeting-head" class="card meeting-head">
+    <span class="mh-name mh-home" data-f="homeTeam"></span>
+    <div class="mh-center">
+      <p class="mh-score nums"><span data-f="scoreHome"></span><span class="result-sep">:</span><span data-f="scoreGuest"></span></p>
+      <p class="mh-status"><span class="live-dot" aria-hidden="true"></span><span data-f="status"></span></p>
+    </div>
+    <span class="mh-name mh-guest" data-f="guestTeam"></span>
+  </section>
+</main>
+<p id="offline" class="offline" role="status" hidden>Verbindung wird wiederhergestellt …</p>
+<button id="back" class="back" type="button" title="Andere Begegnung wählen" aria-label="Andere Begegnung wählen">✕</button>
+
+<template id="tpl-table">
+  <section class="card table-card">
+    <div class="tc-table"><span class="tc-table-label">Tisch</span><span class="tc-table-no nums" data-f="table"></span></div>
+    <div class="tc-head">
+      <span class="tc-name" data-f="name"></span>
+      <span data-f="phase"></span>
+      <span class="tc-alert nums" data-f="alert"></span>
+    </div>
+    <div class="bar bar-home" data-side="home">
+      <span class="bar-player"><span class="bar-name" data-f="name"></span><span class="serve" title="Aufschlag"></span></span>
+      <span class="bar-sets nums" data-f="sets"></span>
+      <span class="bar-points nums" data-f="points"></span>
+    </div>
+    <div class="bar bar-guest" data-side="guest">
+      <span class="bar-player"><span class="bar-name" data-f="name"></span><span class="serve" title="Aufschlag"></span></span>
+      <span class="bar-sets nums" data-f="sets"></span>
+      <span class="bar-points nums" data-f="points"></span>
+    </div>
+  </section>
+</template>
+
+<script>
+"use strict";
+// Datenquelle: der SCORIX-Liveticker, den myTischtennis in der Spielanalyse einbettet.
+// Er schickt jeden Punkt sofort über einen WebSocket; die Anzeige rechnet zusätzlich jede Sekunde neu
+// (Countdown von Time-out und Satzpause, Erkennen unterbrochener Spiele).
+const WS_URL = "wss://live.scorix.app/ws/live?page=ticker&phone=0";
+const TABLES = [1, 2];
+const SETS_TO_WIN = 3;
+const TABLE_WINDOW_MS = 30 * 60_000;
+const MAX_TIMER_MS = 600_000;
+const TIMER_LABELS = { warmup: "Einspielzeit", timeout: "Time-out", set_break: "Satzpause" };
+const STORE_KEY = "spielstandanzeige.meetingId";
+
+const state = { meetings: new Map(), days: [], loaded: false, liveWindow: 900_000, clockOffset: 0, online: false };
+let selectedId = null;   // Begegnung der Anzeige
+let pendingId = null;    // Begegnung im Auswahlfeld
+const demo = new URLSearchParams(location.search).has("demo");
+
+const $ = (id) => document.getElementById(id);
+const now = () => Date.now() + state.clockOffset;
+
+function setText(el, text) {
+  text = text ?? "";
+  if (el.textContent !== text) el.textContent = text;
+}
+function fill(root, field, text) {
+  for (const el of root.querySelectorAll(`[data-f="${field}"]`)) setText(el, text);
+}
+// Verkleinert die Schrift, bis ein langer Name ohne Abschneiden in sein Feld passt.
+function fitText(el) {
+  const key = `${el.textContent}|${el.className}|${innerWidth}x${innerHeight}`;
+  if (el.dataset.fit === key) return;
+  el.style.fontSize = "";
+  if (el.clientWidth === 0) return;
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  const lineHeight = 1.1;
+  while (size > 10 && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > Math.ceil(size * lineHeight * 2) + 2)) {
+    size -= 1;
+    el.style.fontSize = `${size}px`;
+  }
+  el.dataset.fit = key;
+}
+function store(key, value) {
+  try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch {}
+}
+function load(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+// ---------------- Stand ----------------
+
+function applyMessage(message, receivedAt = Date.now()) {
+  if (typeof message?.now === "number") state.clockOffset = message.now - receivedAt;
+  switch (message?.type) {
+    case "snapshot":
+      state.loaded = message.loaded !== false;
+      state.meetings = new Map((message.meetings ?? []).map((m) => [m.meetingId, m]));
+      state.days = message.days ?? [];
+      if (message.liveWindow) state.liveWindow = message.liveWindow;
+      return true;
+    case "meeting":
+      state.meetings.set(message.meeting.meetingId, message.meeting);
+      return true;
+    case "match": {
+      const header = message.meeting;
+      const current = state.meetings.get(header.meetingId);
+      const matches = (current?.matches ?? []).filter((m) => m.name !== message.match.name);
+      matches.push(message.match);
+      state.meetings.set(header.meetingId, {
+        ...current, ...header, matches,
+        live: matches.some((m) => m.phase === "live"),
+        updatedAt: Math.max(...matches.map((m) => m.updatedAt)),
+      });
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+function findMeeting(id) {
+  if (state.meetings.has(id)) return { meeting: state.meetings.get(id), past: false };
+  for (const day of state.days) {
+    const meeting = (day.meetings ?? []).find((m) => m.meetingId === id);
+    if (meeting) return { meeting, past: true };
+  }
+  return null;
+}
+
+const pts = (side) => side?.points ?? 0;
+const sts = (side) => side?.sets ?? 0;
+const isDecided = (m) => m.phase === "finished" || m.decided === true;
+
+function phaseOf(match, t) {
+  if (match.phase === "live" && t - match.updatedAt >= state.liveWindow) return "paused";
+  return match.phase;
+}
+function viewPhase(match, t) {
+  return isDecided(match) ? "finished" : phaseOf(match, t);
+}
+function atTable(match, t) {
+  const phase = phaseOf(match, t);
+  return phase === "live" || (phase === "paused" && t - match.updatedAt < TABLE_WINDOW_MS);
+}
+// Das Spiel an einem Tisch: ein laufendes geht einem entschiedenen vor, das nur noch auf den Abschluss wartet.
+function matchAtTable(meeting, table, t) {
+  const candidates = (meeting.matches ?? [])
+    .filter((m) => m.table === table && atTable(m, t))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  return candidates.find((m) => !isDecided(m)) ?? candidates[0] ?? null;
+}
+
+function lastName(name) { return name.trim().split(/\s+/).pop(); }
+function playerLabel(players, fallback) {
+  const names = (players ?? []).filter((n) => n && n.trim());
+  if (names.length === 1) return names[0].trim();
+  return names.length ? names.map(lastName).join(" / ") : fallback ?? "";
+}
+function betweenSets(m) {
+  return sts(m.home) + sts(m.guest) > 0 && pts(m.home) === 0 && pts(m.guest) === 0;
+}
+function phaseText(m, phase) {
+  if (phase === "finished") return "beendet";
+  if (phase === "paused") return "unterbrochen";
+  const n = sts(m.home) + sts(m.guest) + 1;
+  return betweenSets(m) ? `vor dem ${n}. Satz` : `${n}. Satz`;
+}
+function countdown(ms) {
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+function alertText(m, phase, t) {
+  if (phase !== "live") return "";
+  const remaining = (m.timerUntil ?? 0) - t;
+  const label = TIMER_LABELS[m.timerKind];
+  if (label && remaining > 0 && remaining <= MAX_TIMER_MS) return `${label} ${countdown(remaining)}`;
+  const home = pts(m.home), guest = pts(m.guest);
+  if (home !== guest && Math.max(home, guest) >= 10) {
+    const leaderSets = home > guest ? sts(m.home) : sts(m.guest);
+    return leaderSets === SETS_TO_WIN - 1 ? "Matchball" : "Satzball";
+  }
+  if (sts(m.home) === SETS_TO_WIN - 1 && sts(m.guest) === SETS_TO_WIN - 1) return "Entscheidungssatz";
+  return "";
+}
+
+// ---------------- Anzeige ----------------
+
+const tableCards = new Map();
+function setupDisplay() {
+  const display = $("display");
+  for (const table of TABLES) {
+    const card = $("tpl-table").content.firstElementChild.cloneNode(true);
+    fill(card, "table", String(table));
+    display.append(card);
+    tableCards.set(table, card);
+  }
+}
+
+function renderSide(bar, match, key, team, finished) {
+  const players = key === "home" ? match.homePlayers : match.guestPlayers;
+  const nameEl = bar.querySelector('[data-f="name"]');
+  setText(nameEl, playerLabel(players, team));
+  nameEl.classList.toggle("is-double", (players ?? []).filter(Boolean).length > 1);
+  fitText(nameEl);
+  fill(bar, "sets", String(sts(match[key])));
+  fill(bar, "points", finished ? "" : String(pts(match[key])));
+  bar.classList.toggle("is-serving", !finished && match.server === key);
+  bar.classList.toggle("is-winner", match.winner === key);
+}
+
+function renderTable(card, meeting, match, t, past) {
+  if (!match || past) {
+    card.className = "card table-card is-empty";
+    return;
+  }
+  const phase = viewPhase(match, t);
+  const finished = phase === "finished";
+  card.className = `card table-card is-${phase}`;
+  const head = card.querySelector(".tc-head");
+  fill(head, "name", match.name);
+  fill(head, "phase", phaseText(match, phase));
+  fill(head, "alert", alertText(match, phase, t));
+  renderSide(card.querySelector('[data-side="home"]'), match, "home", meeting.homeTeam, finished);
+  renderSide(card.querySelector('[data-side="guest"]'), match, "guest", meeting.guestTeam, finished);
+}
+
+function renderDisplay() {
+  const t = now();
+  const head = $("meeting-head");
+  const found = selectedId != null ? findMeeting(selectedId) : null;
+  document.body.classList.toggle("is-offline", !state.online && state.loaded);
+  if (!found) {
+    fill(head, "homeTeam", "");
+    fill(head, "guestTeam", "");
+    fill(head, "scoreHome", "–");
+    fill(head, "scoreGuest", "–");
+    fill(head, "status", state.loaded ? "Begegnung heute noch nicht im Liveticker" : "wird geladen …");
+    head.classList.remove("is-live");
+    for (const card of tableCards.values()) renderTable(card, null, null, t, true);
+    return;
+  }
+  const { meeting, past } = found;
+  fill(head, "homeTeam", meeting.homeTeam ?? "");
+  fill(head, "guestTeam", meeting.guestTeam ?? "");
+  fill(head, "scoreHome", String(meeting.score?.home ?? 0));
+  fill(head, "scoreGuest", String(meeting.score?.guest ?? 0));
+  const atTables = TABLES.map((table) => (past ? null : matchAtTable(meeting, table, t)));
+  const live = atTables.some((m) => m && viewPhase(m, t) === "live");
+  fill(head, "status", past ? "Endstand" : live ? "live" : "kein Spiel am Tisch");
+  head.classList.toggle("is-live", live);
+  TABLES.forEach((table, i) => renderTable(tableCards.get(table), meeting, atTables[i], t, past));
+  document.title = `${meeting.homeTeam ?? ""} ${meeting.score?.home ?? 0}:${meeting.score?.guest ?? 0} ${meeting.guestTeam ?? ""}`;
+}
+
+// ---------------- Auswahl ----------------
+
+function parseMeetingId(text) {
+  const value = (text ?? "").trim();
+  if (!value) return null;
+  const fromPath = value.match(/(?:spielanalyse|begegnung)\/(\d{5,})/i);
+  if (fromPath) return Number(fromPath[1]);
+  const plain = value.match(/^#?(\d{5,})$/);
+  return plain ? Number(plain[1]) : null;
+}
+
+function analysisUrl(id) { return `https://www.mytischtennis.de/spielanalyse/${id}`; }
+
+function updateSetup() {
+  const id = parseMeetingId($("url").value);
+  pendingId = id;
+  $("start").disabled = id == null;
+  $("toggle-preview").disabled = id == null;
+  const hint = $("url-hint");
+  hint.classList.remove("is-error");
+  if ($("url").value.trim() && id == null) {
+    hint.classList.add("is-error");
+    setText(hint, "Das ist kein Link auf eine Spielanalyse.");
+  } else if (id != null) {
+    const found = findMeeting(id);
+    setText(hint, found
+      ? `${found.meeting.homeTeam} – ${found.meeting.guestTeam}${found.past ? " (bereits gespielt)" : ""}`
+      : state.loaded ? `Spielanalyse ${id} – heute noch keine Livedaten, die Anzeige wartet darauf.` : `Spielanalyse ${id}`);
+  } else {
+    setText(hint, "Link aus der Adresszeile der Spielanalyse einfügen oder unten eine Begegnung antippen.");
+  }
+  for (const el of $("meeting-list").children) el.classList.toggle("is-selected", Number(el.dataset.id) === id);
+}
+
+function renderMeetingList() {
+  const list = $("meeting-list");
+  const meetings = [...state.meetings.values()]
+    .filter((m) => m.environment !== "sandbox")
+    .sort((a, b) => Number(b.live) - Number(a.live)
+      || (a.federation ?? "").localeCompare(b.federation ?? "", "de")
+      || (a.group ?? "").localeCompare(b.group ?? "", "de", { numeric: true }));
+  const key = meetings.map((m) => `${m.meetingId}:${m.live}:${m.score?.home}:${m.score?.guest}`).join("|");
+  if (list.dataset.key !== key) {
+    list.dataset.key = key;
+    list.replaceChildren(...meetings.map((m) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "meeting-pick";
+      b.dataset.id = m.meetingId;
+      b.innerHTML = `<span class="mp-group"></span><span class="mp-team"></span>
+        <span class="mp-score nums"></span><span class="mp-team mp-guest"></span>`;
+      const group = b.querySelector(".mp-group");
+      if (m.live) group.append(Object.assign(document.createElement("span"), { className: "live-dot" }));
+      group.append([m.federation, m.group?.trim()].filter(Boolean).join(" · "));
+      b.querySelectorAll(".mp-team")[0].textContent = m.homeTeam ?? "";
+      b.querySelector(".mp-score").textContent = `${m.score?.home ?? 0}:${m.score?.guest ?? 0}`;
+      b.querySelector(".mp-guest").textContent = m.guestTeam ?? "";
+      b.addEventListener("click", () => {
+        $("url").value = analysisUrl(m.meetingId);
+        updateSetup();
+        if (!$("preview").hidden) showPreview(true);
+      });
+      return b;
+    }));
+  }
+  setText($("meeting-empty"), !state.loaded ? "Begegnungen werden geladen …"
+    : meetings.length ? "" : "Heute läuft im Liveticker noch keine Begegnung.");
+  $("meeting-empty").hidden = state.loaded && meetings.length > 0;
+  updateSetup();
+}
+
+function showPreview(show) {
+  const frame = $("preview");
+  frame.hidden = !show || pendingId == null;
+  setText($("toggle-preview"), frame.hidden ? "Spielanalyse ansehen" : "Vorschau schließen");
+  if (!frame.hidden && frame.dataset.id !== String(pendingId)) {
+    frame.dataset.id = String(pendingId);
+    frame.src = analysisUrl(pendingId);
+  }
+}
+
+// ---------------- Ablauf ----------------
+
+let wakeLock = null;
+async function keepAwake() {
+  try { if ("wakeLock" in navigator && document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen"); } catch {}
+}
+
+function showDisplay(id) {
+  selectedId = id;
+  if (!demo) store(STORE_KEY, String(id));
+  if (location.hash !== `#${id}`) history.replaceState(null, "", `${location.pathname}${location.search}#${id}`);
+  $("setup").hidden = true;
+  $("display").hidden = false;
+  $("back").hidden = false;
+  renderDisplay();
+  keepAwake();
+}
+
+function showSetup() {
+  selectedId = null;
+  history.replaceState(null, "", `${location.pathname}${location.search}`);
+  $("display").hidden = true;
+  $("back").hidden = true;
+  $("setup").hidden = false;
+  document.title = "Spielstandanzeige";
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
+  wakeLock?.release?.().catch(() => {});
+  renderMeetingList();
+}
+
+function render() {
+  if (selectedId != null) renderDisplay();
+  else renderMeetingList();
+}
+
+function connect() {
+  let retries = 0;
+  const open = () => {
+    const socket = new WebSocket(WS_URL);
+    socket.addEventListener("open", () => { state.online = true; $("offline").hidden = true; });
+    socket.addEventListener("message", (event) => {
+      let message;
+      try { message = JSON.parse(event.data); } catch { return; }
+      if (message.type === "snapshot") retries = 0;
+      if (applyMessage(message)) render();
+    });
+    socket.addEventListener("close", () => {
+      state.online = false;
+      $("offline").hidden = false;
+      const delay = Math.min(30_000, 1000 * 2 ** retries) * (0.5 + Math.random() / 2);
+      retries += 1;
+      setTimeout(open, delay);
+    });
+  };
+  open();
+}
+
+$("url").addEventListener("input", updateSetup);
+$("url").addEventListener("keydown", (e) => { if (e.key === "Enter" && pendingId != null) $("start").click(); });
+$("start").addEventListener("click", () => {
+  if (pendingId == null) return;
+  try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch {}
+  showDisplay(pendingId);
+});
+$("toggle-preview").addEventListener("click", () => showPreview($("preview").hidden));
+$("back").addEventListener("click", showSetup);
+// Antippen der Anzeige blendet den Zurück-Knopf für ein paar Sekunden ein.
+let controlsTimer = 0;
+$("display").addEventListener("click", () => {
+  document.body.classList.add("show-controls");
+  clearTimeout(controlsTimer);
+  controlsTimer = setTimeout(() => document.body.classList.remove("show-controls"), 4000);
+});
+document.addEventListener("visibilitychange", () => { if (selectedId != null) keepAwake(); });
+
+setupDisplay();
+const startId = parseMeetingId(location.hash) ?? null;
+const savedId = parseMeetingId(load(STORE_KEY));
+if (savedId != null) $("url").value = analysisUrl(savedId);
+updateSetup();
+if (startId != null) showDisplay(startId);
+setInterval(render, 1000);
+// Nach dem Laden der Schrift passen die Namen neu ein.
+document.fonts?.ready.then(() => {
+  for (const el of document.querySelectorAll("[data-fit]")) delete el.dataset.fit;
+  render();
+});
+
+if (demo) startDemo(); else connect();
+
+// ---------------- Demo (?demo): simuliert eine laufende Begegnung zum Testen ----------------
+function startDemo() {
+  const id = 99999;
+  const t0 = Date.now();
+  const mk = (name, table, hp, gp) => ({
+    name, table, homePlayers: hp, guestPlayers: gp, phase: "live", updatedAt: t0,
+    home: { points: 0, sets: 0 }, guest: { points: 0, sets: 0 }, server: "home", sets: [], winner: null, decided: false,
+  });
+  const meeting = {
+    meetingId: id, environment: "prod", federation: "Demo", group: "Testliga", live: true,
+    homeTeam: "TTC Heimverein 1950", guestTeam: "TSV Gastverein", score: { home: 3, guest: 2 },
+    matches: [mk("3-4", 1, ["Anna Beispiel"], ["Berta Muster"]), mk("4-3", 2, ["Clara Probe"], ["Dora Test"])],
+  };
+  state.meetings.set(id, meeting); state.loaded = true; state.online = true;
+  showDisplay(id);
+  setInterval(() => {
+    for (const m of meeting.matches) {
+      if (isDecided(m)) continue;
+      if (Math.random() < 0.15) continue;
+      const side = Math.random() < 0.5 ? "home" : "guest";
+      const other = side === "home" ? "guest" : "home";
+      m[side].points += 1;
+      const total = m.home.points + m.guest.points;
+      m.server = Math.floor(total / 2) % 2 === 0 ? "home" : "guest";
+      m.updatedAt = Date.now();
+      if (m[side].points >= 11 && m[side].points - m[other].points >= 2) {
+        m.sets.push([m.home.points, m.guest.points]);
+        m[side].sets += 1; m.home.points = 0; m.guest.points = 0;
+        m.timerKind = "set_break"; m.timerUntil = Date.now() + 60_000;
+        if (m[side].sets === SETS_TO_WIN) {
+          m.winner = side; m.decided = true; meeting.score[side] += 1;
+          setTimeout(() => { m.phase = "finished"; render(); }, 8000);
+        }
+      } else { m.timerKind = null; }
+    }
+    render();
+  }, 1200);
+  render();
+}
+</script>
+</body>
+</html>
