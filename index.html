@@ -224,14 +224,114 @@ button, input { font: inherit; color: inherit; }
   background: var(--text); color: #fff; font-size: 14px; font-weight: 600;
   box-shadow: var(--card-shadow);
 }
-body.is-offline .display > .card { opacity: 0.6; }
-.back {
-  position: fixed; top: 6px; right: 8px;
-  width: 44px; height: 44px; border: 0; border-radius: 50%;
-  background: transparent; color: var(--dim); font-size: 22px; cursor: pointer;
-  opacity: 0; transition: opacity 0.3s;
+body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
+/* Bedienknöpfe oben rechts: erscheinen beim Antippen oder Überfahren */
+.controls {
+  position: fixed; top: max(6px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right));
+  display: flex; align-items: center; gap: 6px;
+  opacity: 0; transition: opacity 0.3s; z-index: 5;
 }
-.display:hover ~ .back, .back:hover, .back:focus-visible, body.show-controls .back { opacity: 1; }
+.controls:hover, .controls:focus-within, body.show-controls .controls,
+.display:hover ~ .controls, .overview:hover ~ .controls { opacity: 1; }
+.ctl {
+  height: 40px; padding: 0 16px; border: 0; border-radius: var(--radius-pill);
+  background: var(--surface); color: var(--text); box-shadow: var(--card-shadow);
+  font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.ctl-close { width: 40px; padding: 0; font-size: 18px; color: var(--dim); }
+
+/* ================= Alle Spiele ================= */
+.overview {
+  width: min(1100px, calc(100% - 24px));
+  margin: 0 auto;
+  padding: 16px 0 24px;
+  display: flex; flex-direction: column; gap: 12px;
+  --set-w: clamp(30px, 4.6vw, 48px);
+  --sum-w: clamp(40px, 6vw, 64px);
+}
+.ov-title {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 12px; padding: 0 4px; padding-right: 180px;
+  font-size: clamp(16px, 2vw, 22px); font-weight: 700; line-height: 1.2;
+}
+.ov-title .ov-guest { text-align: right; }
+.ov-title .ov-vs { color: var(--muted); font-weight: 600; font-size: 0.8em; }
+.ov-list { display: flex; flex-direction: column; gap: 12px; }
+.ov-empty { color: var(--muted); padding: 24px 4px; }
+
+.mb { padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; }
+.mb-head { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.mb-board {
+  display: grid; grid-template-columns: clamp(52px, 7vw, 72px) minmax(0, 1fr);
+  grid-template-rows: auto auto auto; gap: 4px 8px;
+}
+.mb-table {
+  grid-column: 1; grid-row: 2 / span 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 8px; background: var(--sb-table-bg); color: var(--sb-table-ink); font-weight: 700;
+}
+.mb-table-label { font-size: 11px; line-height: 1.2; letter-spacing: 0.05em; text-transform: uppercase; }
+.mb-table-no { font-size: clamp(28px, 4vw, 40px); line-height: 1; }
+.mb-board.no-table { grid-template-columns: minmax(0, 1fr); }
+.mb-board.no-table .mb-table { display: none; }
+.mb-heads, .mb-row { grid-column: -2 / -1; }
+.mb-heads { display: flex; color: var(--muted); font-size: 11px; line-height: 1.4; text-align: center; }
+.mb-heads .sp { flex: 1 1 auto; }
+.mb-heads .c { flex: none; width: var(--set-w); }
+.mb-heads .s, .mb-heads .p { flex: none; width: var(--sum-w); }
+.mb-row {
+  display: flex; min-height: clamp(48px, 6.4vw, 62px); overflow: hidden; border-radius: 8px; color: #fff;
+  background: linear-gradient(var(--sb-name-top), var(--sb-name-bottom));
+}
+.mb-player {
+  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center;
+  padding: 4px 14px 4px 16px;
+}
+.mb-name {
+  font-size: clamp(16px, 2.3vw, 24px); font-weight: 700; line-height: 1.1;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mb-team {
+  color: rgba(255, 255, 255, 0.8); font-size: 12px; font-weight: 600; line-height: 1.4;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mb-cells { display: flex; flex: none; }
+.mb-cell {
+  width: var(--set-w); display: flex; align-items: center; justify-content: center;
+  border-left: 1px solid var(--sb-divider);
+  color: rgba(255, 255, 255, 0.5); font-size: clamp(15px, 2vw, 20px); font-weight: 700;
+}
+.mb-cell.is-won { color: #fff; }
+.mb-sets, .mb-points {
+  flex: none; width: var(--sum-w); display: flex; align-items: center; justify-content: center;
+  border-left: 1px solid var(--sb-divider); font-weight: 700; line-height: 1;
+}
+.mb-sets { background: var(--sb-sets); font-size: clamp(22px, 3vw, 30px); }
+.mb-points { background: var(--sb-points); font-size: clamp(22px, 3vw, 30px); }
+.mb-row.is-winner .mb-sets { background: var(--teal); color: var(--teal-ink); }
+.mb.is-finished .mb-points, .mb.is-finished .mb-heads .p { display: none; }
+.mb.is-finished .mb-row:not(.is-winner) .mb-sets { background: transparent; }
+.mb.is-finished:has(.is-winner) .mb-row:not(.is-winner) :is(.mb-name, .mb-sets) { color: rgba(255, 255, 255, 0.75); }
+.mb.is-live .tc-name { background: var(--teal); color: var(--teal-ink); }
+
+.ov-sum {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 12px 24px; padding: 18px 24px;
+}
+.ov-sum .mh-name { font-size: clamp(16px, 2.4vw, 26px); }
+.sum-stats { display: flex; gap: clamp(16px, 4vw, 48px); }
+.sum-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.sum-label { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.sum-value { font-size: clamp(26px, 4.4vw, 48px); font-weight: 700; line-height: 1; white-space: nowrap; }
+.sum-value .result-sep { padding: 0 6px; }
+.sum-stat.is-main .sum-value { font-size: clamp(34px, 6vw, 64px); }
+.sum-note { grid-column: 1 / -1; text-align: center; color: var(--muted); font-size: 12px; }
+@media (max-width: 640px) {
+  .ov-sum { grid-template-columns: 1fr 1fr; }
+  .ov-sum .sum-stats { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
+  .ov-sum .mh-guest { text-align: right; }
+  .mb-team { display: none; }
+}
 
 /* Hochformat: Tafel enger, Namen über den Balken bleiben lesbar */
 @media (orientation: portrait) {
@@ -253,6 +353,7 @@ body.is-offline .display > .card { opacity: 0.6; }
       <input id="url" class="url-input" type="url" inputmode="url" autocomplete="off"
              placeholder="https://www.mytischtennis.de/spielanalyse/16198966">
       <button id="start" class="btn" type="button" disabled>Ergebnisübersicht anzeigen</button>
+      <button id="start-all" class="btn btn-ghost" type="button" disabled>Alle Spiele anzeigen</button>
     </div>
     <p id="url-hint" class="hint"></p>
     <div class="url-row">
@@ -279,8 +380,58 @@ body.is-offline .display > .card { opacity: 0.6; }
     <span class="mh-name mh-guest" data-f="guestTeam"></span>
   </section>
 </main>
+
+<!-- ================= Alle Spiele ================= -->
+<main id="overview" class="overview" hidden>
+  <header class="ov-title">
+    <span data-f="homeTeam"></span>
+    <span class="ov-vs">gegen</span>
+    <span class="ov-guest" data-f="guestTeam"></span>
+  </header>
+  <div id="ov-list" class="ov-list"></div>
+  <p id="ov-empty" class="ov-empty" hidden></p>
+  <section id="ov-sum" class="card ov-sum">
+    <span class="mh-name" data-f="homeTeam"></span>
+    <div class="sum-stats">
+      <div class="sum-stat is-main"><span class="sum-label">Spiele</span><span class="sum-value nums"><span data-f="gamesHome"></span><span class="result-sep">:</span><span data-f="gamesGuest"></span></span></div>
+      <div class="sum-stat"><span class="sum-label">Sätze</span><span class="sum-value nums"><span data-f="setsHome"></span><span class="result-sep">:</span><span data-f="setsGuest"></span></span></div>
+      <div class="sum-stat"><span class="sum-label">Bälle</span><span class="sum-value nums"><span data-f="ballsHome"></span><span class="result-sep">:</span><span data-f="ballsGuest"></span></span></div>
+    </div>
+    <span class="mh-name mh-guest" data-f="guestTeam"></span>
+    <p class="sum-note" data-f="note"></p>
+  </section>
+</main>
+
 <p id="offline" class="offline" role="status" hidden>Verbindung wird wiederhergestellt …</p>
-<button id="back" class="back" type="button" title="Andere Begegnung wählen" aria-label="Andere Begegnung wählen">✕</button>
+<div id="controls" class="controls" hidden>
+  <button id="switch-view" class="ctl" type="button">Alle Spiele</button>
+  <button id="back" class="ctl ctl-close" type="button" title="Andere Begegnung wählen" aria-label="Andere Begegnung wählen">✕</button>
+</div>
+
+<template id="tpl-board">
+  <section class="card mb">
+    <div class="mb-head">
+      <span class="tc-name" data-f="name"></span>
+      <span data-f="info"></span>
+    </div>
+    <div class="mb-board">
+      <div class="mb-table"><span class="mb-table-label">Tisch</span><span class="mb-table-no nums" data-f="table"></span></div>
+      <div class="mb-heads"><span class="sp"></span><span class="c">1.</span><span class="c">2.</span><span class="c">3.</span><span class="c">4.</span><span class="c">5.</span><span class="s">Sätze</span><span class="p">Punkte</span></div>
+      <div class="mb-row" data-side="home">
+        <span class="mb-player"><span class="mb-name" data-f="name"></span><span class="mb-team" data-f="team"></span></span>
+        <span class="mb-cells"></span>
+        <span class="mb-sets nums" data-f="sets"></span>
+        <span class="mb-points nums" data-f="points"></span>
+      </div>
+      <div class="mb-row" data-side="guest">
+        <span class="mb-player"><span class="mb-name" data-f="name"></span><span class="mb-team" data-f="team"></span></span>
+        <span class="mb-cells"></span>
+        <span class="mb-sets nums" data-f="sets"></span>
+        <span class="mb-points nums" data-f="points"></span>
+      </div>
+    </div>
+  </section>
+</template>
 
 <template id="tpl-table">
   <section class="card table-card">
@@ -517,6 +668,103 @@ function renderDisplay() {
   document.title = `${meeting.homeTeam ?? ""} ${meeting.score?.home ?? 0}:${meeting.score?.guest ?? 0} ${meeting.guestTeam ?? ""}`;
 }
 
+// ---------------- Alle Spiele ----------------
+
+const kindOf = (name) => (/^D/i.test(name) ? "Doppel" : "Einzel");
+const finishedSets = (m) => (m.sets ?? []).filter(Boolean);
+// Reihenfolge wie gespielt: nach Spielbeginn, sonst nach Name.
+function compareByStart(a, b) {
+  return (a.startedAt ?? a.updatedAt ?? 0) - (b.startedAt ?? b.updatedAt ?? 0)
+    || a.name.localeCompare(b.name, "de", { numeric: true });
+}
+
+function renderBoardRow(row, match, key, team, finished) {
+  const players = key === "home" ? match.homePlayers : match.guestPlayers;
+  const index = key === "home" ? 0 : 1;
+  fill(row, "name", playerLabel(players, team));
+  fill(row, "team", team ?? "");
+  fill(row, "sets", String(sts(match[key])));
+  fill(row, "points", finished ? "" : String(pts(match[key])));
+  row.classList.toggle("is-winner", match.winner === key);
+  const sets = finishedSets(match);
+  const cells = row.querySelector(".mb-cells");
+  const count = Math.max(5, sets.length);
+  while (cells.children.length < count) {
+    cells.append(Object.assign(document.createElement("span"), { className: "mb-cell nums" }));
+  }
+  [...cells.children].forEach((cell, i) => {
+    const result = sets[i];
+    setText(cell, result ? String(result[index]) : "");
+    cell.classList.toggle("is-won", Boolean(result) && result[index] > result[1 - index]);
+  });
+}
+
+const boards = new Map();
+function renderOverview() {
+  const t = now();
+  const root = $("overview");
+  const found = selectedId != null ? findMeeting(selectedId) : null;
+  const list = $("ov-list");
+  const empty = $("ov-empty");
+  if (!found) {
+    for (const f of ["homeTeam", "guestTeam"]) fill(root, f, "");
+    list.replaceChildren();
+    boards.clear();
+    setText(empty, state.loaded ? "Für diese Begegnung gibt es heute noch keine Livedaten." : "Spiele werden geladen …");
+    empty.hidden = false;
+    $("ov-sum").hidden = true;
+    return;
+  }
+  const { meeting } = found;
+  fill(root, "homeTeam", meeting.homeTeam ?? "");
+  fill(root, "guestTeam", meeting.guestTeam ?? "");
+  const matches = [...(meeting.matches ?? [])].sort(compareByStart);
+  empty.hidden = matches.length > 0;
+  setText(empty, "Noch kein Spiel begonnen.");
+
+  // Karten wiederverwenden, damit beim Aktualisieren nichts springt.
+  const wanted = new Set(matches.map((m) => m.name));
+  for (const [name, el] of boards) if (!wanted.has(name)) { el.remove(); boards.delete(name); }
+  matches.forEach((match, i) => {
+    let card = boards.get(match.name);
+    if (!card) {
+      card = $("tpl-board").content.firstElementChild.cloneNode(true);
+      boards.set(match.name, card);
+    }
+    if (list.children[i] !== card) list.insertBefore(card, list.children[i] ?? null);
+    const phase = viewPhase(match, t);
+    const finished = phase === "finished";
+    card.className = `card mb is-${phase}`;
+    fill(card, "name", match.name);
+    const alert = alertText(match, phase, t);
+    fill(card, "info", [kindOf(match.name), phaseText(match, phase), alert].filter(Boolean).join(" · "));
+    const board = card.querySelector(".mb-board");
+    board.classList.toggle("no-table", match.table == null);
+    fill(card, "table", match.table == null ? "" : String(match.table));
+    renderBoardRow(card.querySelector('[data-side="home"]'), match, "home", meeting.homeTeam, finished);
+    renderBoardRow(card.querySelector('[data-side="guest"]'), match, "guest", meeting.guestTeam, finished);
+  });
+
+  // Summen: Spiele aus dem Stand der Begegnung, Sätze und Bälle aus allen beendeten Sätzen.
+  const sum = { setsHome: 0, setsGuest: 0, ballsHome: 0, ballsGuest: 0 };
+  for (const match of matches) {
+    sum.setsHome += sts(match.home);
+    sum.setsGuest += sts(match.guest);
+    for (const [home, guest] of finishedSets(match)) {
+      sum.ballsHome += home;
+      sum.ballsGuest += guest;
+    }
+  }
+  const sumCard = $("ov-sum");
+  sumCard.hidden = false;
+  fill(sumCard, "gamesHome", String(meeting.score?.home ?? 0));
+  fill(sumCard, "gamesGuest", String(meeting.score?.guest ?? 0));
+  for (const [k, v] of Object.entries(sum)) fill(sumCard, k, String(v));
+  const running = matches.some((m) => !isDecided(m) && atTable(m, t));
+  fill(sumCard, "note", running ? "Bälle ohne den laufenden Satz" : "");
+  document.title = `${meeting.homeTeam ?? ""} ${meeting.score?.home ?? 0}:${meeting.score?.guest ?? 0} ${meeting.guestTeam ?? ""}`;
+}
+
 // ---------------- Auswahl ----------------
 
 function parseMeetingId(text) {
@@ -524,7 +772,7 @@ function parseMeetingId(text) {
   if (!value) return null;
   const fromPath = value.match(/(?:spielanalyse|begegnung)\/(\d{5,})/i);
   if (fromPath) return Number(fromPath[1]);
-  const plain = value.match(/^#?(\d{5,})$/);
+  const plain = value.match(/^#?(\d{5,})(?:-spiele)?$/);
   return plain ? Number(plain[1]) : null;
 }
 
@@ -534,6 +782,7 @@ function updateSetup() {
   const id = parseMeetingId($("url").value);
   pendingId = id;
   $("start").disabled = id == null;
+  $("start-all").disabled = id == null;
   $("toggle-preview").disabled = id == null;
   const hint = $("url-hint");
   hint.classList.remove("is-error");
@@ -605,22 +854,62 @@ async function keepAwake() {
   try { if ("wakeLock" in navigator && document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen"); } catch {}
 }
 
-function showDisplay(id) {
+// view: die gewählte Ansicht, "live" (Tische) oder "spiele" (alle Spiele mit Summen).
+// Gewählt "live", zeigt die App "spiele", solange an keinem Tisch ein Spiel läuft
+// (z. B. die Pause nach vier Spielen), und springt zurück, sobald wieder gespielt wird.
+let view = "live";
+let shownView = null;
+
+function tablesRunning(meeting, t) {
+  return (meeting.matches ?? []).some((m) => TABLES.includes(m.table) && !isDecided(m) && atTable(m, t));
+}
+
+function effectiveView() {
+  if (view !== "live") return view;
+  const found = selectedId != null ? findMeeting(selectedId) : null;
+  if (!found) return "live";
+  if (found.past) return "spiele";
+  return tablesRunning(found.meeting, now()) ? "live" : "spiele";
+}
+
+function applyView() {
+  const next = effectiveView();
+  if (next === shownView) return;
+  const auto = view === "live" && next === "spiele";
+  shownView = next;
+  $("display").hidden = next !== "live";
+  $("overview").hidden = next !== "spiele";
+  // Im automatischen Wechsel gibt es nichts umzuschalten; der Knopf kehrt mit dem nächsten Spiel zurück.
+  $("switch-view").hidden = auto;
+  setText($("switch-view"), next === "live" ? "Alle Spiele" : "Live-Anzeige");
+  if (next === "spiele") {
+    renderOverview();
+    // Automatisch: die zuletzt gespielten Spiele und der Gesamtstand stehen unten.
+    if (auto) requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    else window.scrollTo(0, 0);
+  }
+}
+
+function showDisplay(id, nextView = view) {
   selectedId = id;
+  view = nextView;
+  shownView = null;
   if (!demo) store(STORE_KEY, String(id));
-  if (location.hash !== `#${id}`) history.replaceState(null, "", `${location.pathname}${location.search}#${id}`);
+  const hash = view === "spiele" ? `#${id}-spiele` : `#${id}`;
+  if (location.hash !== hash) history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
   $("setup").hidden = true;
-  $("display").hidden = false;
-  $("back").hidden = false;
-  renderDisplay();
+  $("controls").hidden = false;
+  render();
   keepAwake();
 }
 
 function showSetup() {
   selectedId = null;
+  shownView = null;
   history.replaceState(null, "", `${location.pathname}${location.search}`);
   $("display").hidden = true;
-  $("back").hidden = true;
+  $("overview").hidden = true;
+  $("controls").hidden = true;
   $("setup").hidden = false;
   document.title = "Spielstandanzeige";
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
@@ -629,8 +918,10 @@ function showSetup() {
 }
 
 function render() {
-  if (selectedId != null) renderDisplay();
-  else renderMeetingList();
+  if (selectedId == null) return renderMeetingList();
+  applyView();
+  if (shownView === "spiele") renderOverview();
+  else renderDisplay();
 }
 
 function connect() {
@@ -660,17 +951,25 @@ $("url").addEventListener("keydown", (e) => { if (e.key === "Enter" && pendingId
 $("start").addEventListener("click", () => {
   if (pendingId == null) return;
   try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch {}
-  showDisplay(pendingId);
+  showDisplay(pendingId, "live");
+});
+$("start-all").addEventListener("click", () => {
+  if (pendingId == null) return;
+  try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch {}
+  showDisplay(pendingId, "spiele");
 });
 $("toggle-preview").addEventListener("click", () => showPreview($("preview").hidden));
 $("back").addEventListener("click", showSetup);
-// Antippen der Anzeige blendet den Zurück-Knopf für ein paar Sekunden ein.
+$("switch-view").addEventListener("click", () => showDisplay(selectedId, shownView === "live" ? "spiele" : "live"));
+// Antippen der Anzeige blendet die Bedienknöpfe für ein paar Sekunden ein.
 let controlsTimer = 0;
-$("display").addEventListener("click", () => {
+const revealControls = () => {
   document.body.classList.add("show-controls");
   clearTimeout(controlsTimer);
   controlsTimer = setTimeout(() => document.body.classList.remove("show-controls"), 4000);
-});
+};
+$("display").addEventListener("click", revealControls);
+$("overview").addEventListener("click", revealControls);
 document.addEventListener("visibilitychange", () => { if (selectedId != null) keepAwake(); });
 
 setupDisplay();
@@ -678,7 +977,7 @@ const startId = parseMeetingId(location.hash) ?? null;
 const savedId = parseMeetingId(load(STORE_KEY));
 if (savedId != null) $("url").value = analysisUrl(savedId);
 updateSetup();
-if (startId != null) showDisplay(startId);
+if (startId != null) showDisplay(startId, /-spiele$/.test(location.hash) ? "spiele" : "live");
 setInterval(render, 1000);
 // Nach dem Laden der Schrift passen die Namen neu ein.
 document.fonts?.ready.then(() => {
