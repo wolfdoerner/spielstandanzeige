@@ -265,7 +265,7 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
 }
 .ov-table th.ov-team { font-weight: 700; }
 .ov-table td { padding: var(--rp) 0.35em; color: var(--muted); vertical-align: middle; }
-.ov-table tbody tr:nth-child(odd) { background: var(--surface-2); }
+.ov-table tbody tr.is-alt { background: var(--surface-2); }
 .ov-table tbody tr td:first-child { border-radius: 8px 0 0 8px; }
 .ov-table tbody tr td:last-child { border-radius: 0 8px 8px 0; }
 .ov-table .num { text-align: center; white-space: nowrap; }
@@ -288,7 +288,8 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
 .ov-note { margin-top: 0.2em; text-align: right; color: var(--muted); font-size: 0.55em; }
 .ov-note:empty { display: none; }
 @media (max-width: 640px) {
-  .ov-table .ov-no { display: none; }
+  /* Spalte bleibt erhalten (feste Spaltenaufteilung), wird aber 0 breit. */
+  .ov-table .ov-no { font-size: 0; padding: 0; }
   .ov-table th, .ov-table td { padding-inline: 0.25em; }
 }
 
@@ -412,6 +413,10 @@ const WS_URL = "wss://live.scorix.app/ws/live?page=ticker&phone=0";
 const TABLES = [1, 2];
 const SETS_TO_WIN = 3;
 const TABLE_WINDOW_MS = 30 * 60_000;
+// Lange Spielbögen (z. B. Sechser-Paarkreuz mit 16 Spielen) werden auf Seiten verteilt, die sich abwechseln.
+const MAX_ROWS_PER_PAGE = 10;
+const ROWS_PER_PAGE = 8;
+const PAGE_MS = 15_000;
 const MAX_TIMER_MS = 600_000;
 const TIMER_LABELS = { warmup: "Einspielzeit", timeout: "Time-out", set_break: "Satzpause" };
 const STORE_KEY = "spielstandanzeige.meetingId";
@@ -699,6 +704,8 @@ function equalizeTeamColumns(root, table) {
   table.style.minWidth = "";
   for (const col of cols) col.style.width = "";
   root.style.fontSize = "100px";
+  const hiddenRows = [...table.querySelectorAll("tbody tr[hidden]")];
+  for (const tr of hiddenRows) tr.hidden = false;
   const heads = [...table.querySelectorAll("thead th")];
   const widths = heads.map((th) => th.getBoundingClientRect().width / 100);
   const team = Math.max(widths[1], widths[2]);
@@ -706,11 +713,12 @@ function equalizeTeamColumns(root, table) {
   cols.forEach((col, i) => { col.style.width = `${(widths[i] ?? 0) * 1.02}em`; });
   table.style.minWidth = `${widths.reduce((a, b) => a + b, 0) * 1.02}em`;
   table.classList.add("is-fixed");
+  for (const tr of hiddenRows) tr.hidden = true;
 }
 function fitOverview(force = false) {
   const root = $("overview");
   if (root.hidden) return;
-  const key = `${innerWidth}x${innerHeight}|${root.querySelector(".ov-table").innerText.replace(/\d/g, "0")}`;
+  const key = `${innerWidth}x${innerHeight}|${root.querySelector(".ov-table").textContent.replace(/\d/g, "0")}`;
   if (!force && root.dataset.fit === key) return;
   const table = root.querySelector(".ov-table");
   table.style.removeProperty("--rp");
@@ -815,11 +823,22 @@ function renderOverview() {
     return tr;
   });
   rows.replaceChildren(...built);
+  // Mehr als 10 Spiele: Seiten mit gleich vielen Zeilen, Überschrift und Summen bleiben stehen.
+  const pages = built.length > MAX_ROWS_PER_PAGE ? Math.ceil(built.length / ROWS_PER_PAGE) : 1;
+  const perPage = Math.ceil(built.length / pages);
+  const page = Math.floor(t / PAGE_MS) % pages;
+  built.forEach((tr, i) => {
+    tr.hidden = Math.floor(i / perPage) !== page;
+    tr.classList.toggle("is-alt", (i % perPage) % 2 === 0);
+  });
 
   fill(foot, "balls", `${sum.ballsHome}:${sum.ballsGuest}`);
   fill(foot, "sets", `${sum.setsHome}:${sum.setsGuest}`);
   fill(foot, "games", `${meeting.score?.home ?? total.home}:${meeting.score?.guest ?? total.guest}`);
-  fill(root, "note", running ? "Bälle ohne den laufenden Satz" : "");
+  fill(root, "note", [
+    pages > 1 ? `Seite ${page + 1}/${pages}` : "",
+    running ? "Bälle ohne den laufenden Satz" : "",
+  ].filter(Boolean).join(" · "));
   fitOverview();
   document.title = `${meeting.homeTeam ?? ""} ${meeting.score?.home ?? 0}:${meeting.score?.guest ?? 0} ${meeting.guestTeam ?? ""}`;
 }
