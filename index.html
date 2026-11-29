@@ -130,9 +130,10 @@ button, input { font: inherit; color: inherit; }
   padding: calc(2 * var(--u)) calc(3.5 * var(--u));
   min-height: 0;
 }
+/* Beide Namen einzeilig und gleich groß: fitTeamNames() verkleinert sie gemeinsam. */
 .mh-name {
   font-size: calc(3.8 * var(--u)); font-weight: 700; line-height: 1.1;
-  overflow-wrap: break-word; hyphens: manual; text-wrap: balance;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
 .mh-guest { text-align: right; }
 .mh-center { display: flex; flex-direction: column; align-items: center; gap: calc(0.6 * var(--u)); }
@@ -253,6 +254,11 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
 .ov-table { width: 100%; border-collapse: collapse; line-height: 1.3; --rp: 0.45em; }
 .ov-table .c-num { width: 2.7em; }
 .ov-table .c-sum { width: 3em; }
+/* Gemessen wird ohne Breitenvorgabe (max-content), angezeigt mit fester Aufteilung. */
+.ov-table:not(.is-fixed) { width: max-content; }
+.ov-table.is-fixed { table-layout: fixed; }
+.ov-table .ov-player { overflow: hidden; text-overflow: ellipsis; }
+.ov-table tr.is-upcoming td { color: rgba(80, 80, 86, 0.55); }
 .ov-table th {
   padding: 2px 0.45em 0.55em; text-align: left; vertical-align: bottom;
   color: var(--text); font-weight: 600;
@@ -439,6 +445,20 @@ function fitText(el) {
   }
   el.dataset.fit = key;
 }
+// Heim- und Gastname im Kopf: dieselbe Schriftgröße, so groß, wie der längere Name es zulässt.
+function fitTeamNames(head) {
+  const els = [...head.querySelectorAll(".mh-name")];
+  const key = `${head.textContent}|${innerWidth}x${innerHeight}`;
+  if (head.dataset.fit === key) return;
+  for (const el of els) el.style.fontSize = "";
+  if (els.some((el) => el.clientWidth === 0)) return;
+  let size = parseFloat(getComputedStyle(els[0]).fontSize);
+  while (size > 10 && els.some((el) => el.scrollWidth > el.clientWidth + 1)) {
+    size -= 1;
+    for (const el of els) el.style.fontSize = `${size}px`;
+  }
+  head.dataset.fit = key;
+}
 function store(key, value) {
   try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch {}
 }
@@ -607,6 +627,7 @@ function renderDisplay() {
   const live = atTables.some((m) => m && viewPhase(m, t) === "live");
   fill(head, "status", past ? "Endstand" : live ? "live" : "kein Spiel am Tisch");
   head.classList.toggle("is-live", live);
+  fitTeamNames(head);
   TABLES.forEach((table, i) => renderTable(tableCards.get(table), meeting, atTables[i], t, past));
   document.title = `${meeting.homeTeam ?? ""} ${meeting.score?.home ?? 0}:${meeting.score?.guest ?? 0} ${meeting.guestTeam ?? ""}`;
 }
@@ -614,6 +635,42 @@ function renderDisplay() {
 // ---------------- Alle Spiele ----------------
 
 const finishedSets = (m) => (m.sets ?? []).filter(Boolean);
+
+// Spielbogen je Spielsystem (Reihenfolge laut Spielbericht). Für unbekannte Systeme bleiben nur die gespielten Spiele.
+const SCHEDULES = [
+  [/^bundessystem/i, "D1-D1 D2-D2 1-2 2-1 3-4 4-3 1-1 2-2 3-3 4-4"],
+  [/werner.?scheffler/i, "D1-D1 D2-D2 1-2 2-1 3-4 4-3 1-1 2-2 3-3 4-4 3-1 1-3 2-4 4-2"],
+  [/sechser.?paarkreuz|6er.?paarkreuz/i, "D1-D2 D2-D1 D3-D3 1-2 2-1 3-4 4-3 5-6 6-5 1-1 2-2 3-3 4-4 5-5 6-6 D1-D1"],
+  [/swaythling/i, "1-2 2-1 3-3 D1-D1 1-1 3-2 2-3"],
+];
+function scheduleOf(meeting) {
+  const hit = SCHEDULES.find(([re]) => re.test(meeting?.playMode ?? ""));
+  return hit ? hit[1].split(" ") : [];
+}
+// Noch ausstehende Spiele des Bogens. Die Spieler ergeben sich aus ihren Positionen in schon begonnenen Spielen.
+function upcomingMatches(meeting, played) {
+  const schedule = scheduleOf(meeting);
+  if (schedule.length === 0) return [];
+  const names = new Set(played.map((m) => m.name));
+  if (played.some((m) => !schedule.includes(m.name))) return [];
+  // Beim Siegpunkt-Modus endet die Begegnung, sobald ein Team mehr als die Hälfte der Spiele gewonnen hat.
+  if (meeting.winPointDecision === "WINPOINT") {
+    const need = Math.floor(schedule.length / 2) + 1;
+    const wins = { home: 0, guest: 0 };
+    for (const m of played) if (m.winner === "home" || m.winner === "guest") wins[m.winner] += 1;
+    if (Math.max(wins.home, wins.guest, meeting.score?.home ?? 0, meeting.score?.guest ?? 0) >= need) return [];
+  }
+  const homeAt = new Map(), guestAt = new Map();
+  for (const m of played) {
+    const [h, g] = m.name.split("-");
+    if (m.homePlayers?.length) homeAt.set(h, m.homePlayers);
+    if (m.guestPlayers?.length) guestAt.set(g, m.guestPlayers);
+  }
+  return schedule.filter((name) => !names.has(name)).map((name) => {
+    const [h, g] = name.split("-");
+    return { name, upcoming: true, homePlayers: homeAt.get(h) ?? [], guestPlayers: guestAt.get(g) ?? [] };
+  });
+}
 // Reihenfolge wie gespielt: nach Spielbeginn, sonst nach Name.
 function compareByStart(a, b) {
   return (a.startedAt ?? a.updatedAt ?? 0) - (b.startedAt ?? b.updatedAt ?? 0)
@@ -634,6 +691,22 @@ function overviewFits(root) {
   const card = root.querySelector(".ov-card");
   return card.scrollWidth <= card.clientWidth + 1;
 }
+// Heim- und Gastspalte gleich breit: die Spaltenbreiten werden einmal in em gemessen
+// und dann fest vorgegeben, die breitere Namensspalte bestimmt beide.
+function equalizeTeamColumns(root, table) {
+  const cols = [...table.querySelectorAll("col")];
+  table.classList.remove("is-fixed");
+  table.style.minWidth = "";
+  for (const col of cols) col.style.width = "";
+  root.style.fontSize = "100px";
+  const heads = [...table.querySelectorAll("thead th")];
+  const widths = heads.map((th) => th.getBoundingClientRect().width / 100);
+  const team = Math.max(widths[1], widths[2]);
+  widths[1] = widths[2] = team;
+  cols.forEach((col, i) => { col.style.width = `${(widths[i] ?? 0) * 1.02}em`; });
+  table.style.minWidth = `${widths.reduce((a, b) => a + b, 0) * 1.02}em`;
+  table.classList.add("is-fixed");
+}
 function fitOverview(force = false) {
   const root = $("overview");
   if (root.hidden) return;
@@ -641,6 +714,7 @@ function fitOverview(force = false) {
   if (!force && root.dataset.fit === key) return;
   const table = root.querySelector(".ov-table");
   table.style.removeProperty("--rp");
+  equalizeTeamColumns(root, table);
   let low = 10, high = 200;
   while (high - low > 0.5) {
     const mid = (low + high) / 2;
@@ -679,7 +753,9 @@ function renderOverview() {
   const meeting = found?.meeting;
   fill(root, "homeTeam", meeting?.homeTeam ?? "Heim");
   fill(root, "guestTeam", meeting?.guestTeam ?? "Gast");
-  const matches = [...(meeting?.matches ?? [])].sort(compareByStart);
+  const played = [...(meeting?.matches ?? [])].sort(compareByStart);
+  const upcoming = meeting ? upcomingMatches(meeting, played) : [];
+  const matches = [...played, ...upcoming];
   if (!meeting || matches.length === 0) {
     rows.replaceChildren();
     foot.hidden = true;
@@ -698,6 +774,15 @@ function renderOverview() {
   const sum = { setsHome: 0, setsGuest: 0, ballsHome: 0, ballsGuest: 0 };
   let running = false;
   const built = matches.map((match) => {
+    if (match.upcoming) {
+      const tr = document.createElement("tr");
+      tr.className = "is-upcoming";
+      tr.append(cell("ov-no", match.name),
+        cell("ov-player", match.homePlayers.length ? playerLabel(match.homePlayers, "") : ""),
+        cell("ov-player", match.guestPlayers.length ? playerLabel(match.guestPlayers, "") : ""));
+      for (let i = 0; i < 7; i++) tr.append(cell("num", ""));
+      return tr;
+    }
     const phase = viewPhase(match, t);
     const live = phase !== "finished";
     if (match.winner === "home" || match.winner === "guest") total[match.winner] += 1;
@@ -954,10 +1039,12 @@ updateSetup();
 if (startId != null) showDisplay(startId, /-spiele$/.test(location.hash) ? "spiele" : "live");
 setInterval(render, 1000);
 // Nach dem Laden der Schrift passen die Namen neu ein.
-document.fonts?.ready.then(() => {
+function refitAfterFonts() {
   for (const el of document.querySelectorAll("[data-fit]")) delete el.dataset.fit;
   render();
-});
+}
+document.fonts?.ready.then(refitAfterFonts);
+document.fonts?.addEventListener?.("loadingdone", refitAfterFonts);
 
 if (demo) startDemo(); else connect();
 
