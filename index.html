@@ -666,6 +666,19 @@ function upcomingMatches(meeting, played) {
     if (Math.max(wins.home, wins.guest, meeting.score?.home ?? 0, meeting.score?.guest ?? 0) >= need) return [];
   }
   const homeAt = new Map(), guestAt = new Map();
+  // Gemeldete Aufstellung: Position n = n-ter Eintrag. Mit Ersatzspielern (mehr Namen als Positionen) ist das
+  // nicht eindeutig, ebenso wenn ein gespieltes Einzel ihr widerspricht; dann zählen nur die gespielten Einzel.
+  const positions = Math.max(0, ...schedule.flatMap((s) => s.split("-")).filter((p) => /^\d+$/.test(p)).map(Number));
+  for (const [side, at, idx] of [["home", homeAt, 0], ["guest", guestAt, 1]]) {
+    const listed = (meeting.lineup?.[side] ?? []).filter((n) => n && n.trim());
+    if (listed.length !== positions) continue;
+    const fits = played.every((m) => {
+      const pos = m.name.split("-")[idx];
+      const player = (side === "home" ? m.homePlayers : m.guestPlayers)?.[0];
+      return !/^\d+$/.test(pos) || !player || listed[pos - 1] === player;
+    });
+    if (fits) listed.forEach((n, i) => at.set(String(i + 1), [n]));
+  }
   for (const m of played) {
     const [h, g] = m.name.split("-");
     if (m.homePlayers?.length) homeAt.set(h, m.homePlayers);
