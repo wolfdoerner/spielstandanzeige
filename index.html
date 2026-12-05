@@ -1111,12 +1111,11 @@ $("display").addEventListener("click", revealControls);
 $("overview").addEventListener("click", revealControls);
 document.addEventListener("visibilitychange", () => { if (selectedId != null) keepAwake(); });
 
-// Anordnung der Tische in der Live-Anzeige. Der Knopf schaltet reihum weiter und nennt die nächste Anordnung;
-// das Tablet merkt sich die Wahl.
-const LAYOUT_KEY = "spielstandanzeige.layout";
+// Anordnung der Tische in der Live-Anzeige. Jeder Start beginnt mit den Tischen untereinander;
+// der Knopf schaltet reihum weiter und nennt die nächste Anordnung.
 const NEXT_LAYOUT_LABEL = { rows: "Tische nebeneinander", cols: "Tische tauschen", "cols-swapped": "Tische untereinander" };
 const LAYOUTS = Object.keys(NEXT_LAYOUT_LABEL);
-let layout = LAYOUTS.includes(load(LAYOUT_KEY)) ? load(LAYOUT_KEY) : "rows";
+let layout = "rows";
 function applyLayout() {
   $("display").classList.toggle("is-cols", layout !== "rows");
   $("display").classList.toggle("is-swapped", layout === "cols-swapped");
@@ -1124,7 +1123,6 @@ function applyLayout() {
 }
 $("layout").addEventListener("click", () => {
   layout = LAYOUTS[(LAYOUTS.indexOf(layout) + 1) % LAYOUTS.length];
-  store(LAYOUT_KEY, layout);
   applyLayout();
   refitAll();
 });
