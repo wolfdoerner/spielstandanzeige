@@ -219,9 +219,9 @@ button, input { font: inherit; color: inherit; }
 .table-card.is-empty .bar, .table-card.is-empty .tc-head > * { visibility: hidden; }
 .table-card.is-empty .tc-table { opacity: 0.35; }
 
-/* Tische nebeneinander (Knopf „Tische nebeneinander“): Kopf über beiden Tafeln. Je Tafel oben Tisch und Spiel,
-   darunter die Namen (Heim links, Gast rechts), darunter Sätze außen und Punkte innen, unten die
-   gespielten Sätze. is-swapped stellt Tisch 2 nach links. Die Balken lösen sich dafür auf
+/* Tische nebeneinander (Knopf „Tische nebeneinander“): Kopf über beiden Tafeln. Je Tafel oben Tisch, Spiel
+   und gespielte Sätze in einer Zeile, darunter die Namen (Heim links, Gast rechts), darunter Sätze außen
+   und Punkte innen. is-swapped stellt Tisch 2 nach links. Die Balken lösen sich dafür auf
    (display: contents), ihre Teile ordnen sich direkt im Raster der Tafel an. */
 .display.is-cols {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -233,13 +233,14 @@ button, input { font: inherit; color: inherit; }
 .is-cols .table-card[data-table="2"], .is-cols.is-swapped .table-card[data-table="1"] { grid-column: 2; grid-row: 2; }
 .is-cols .table-card {
   grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 3fr) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) minmax(0, 2.6fr) auto;
-  align-content: start;
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 2.6fr);
 }
-.is-cols .tc-table { grid-column: 1; grid-row: 1; justify-self: start; padding: calc(0.6 * var(--u)) calc(1.4 * var(--u)); }
+.tc-top { display: contents; }
+.is-cols .tc-top { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: calc(1.4 * var(--u)); min-width: 0; }
+.is-cols .tc-table { flex: none; padding: calc(0.6 * var(--u)) calc(1.4 * var(--u)); }
 .is-cols .tc-table-label { font-size: calc(1.3 * var(--u)); }
 .is-cols .tc-table-no { font-size: calc(4 * var(--u)); }
-.is-cols .tc-head { grid-column: 2 / -1; grid-row: 1; justify-content: flex-start; font-size: calc(2 * var(--u)); }
+.is-cols .tc-head { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-start; gap: calc(0.4 * var(--u)) calc(1 * var(--u)); font-size: calc(1.8 * var(--u)); }
 .is-cols .tc-name { padding: 0; background: none; color: inherit; font-weight: inherit; }
 .is-cols .tc-name + [data-f="phase"]:not(:empty)::before { content: "· "; }
 .is-cols .bar { display: contents; }
@@ -265,11 +266,10 @@ button, input { font: inherit; color: inherit; }
 .is-cols .table-card.is-paused .bar > * { opacity: 0.55; }
 .tc-sets { display: none; }
 .is-cols .tc-sets {
-  grid-column: 1 / -1; grid-row: 4;
-  display: flex; justify-content: center; gap: calc(1 * var(--u));
-  min-height: calc(4 * var(--u)); color: var(--muted); font-size: calc(2.2 * var(--u)); font-weight: 700;
+  flex: none; display: flex; gap: calc(0.6 * var(--u));
+  color: var(--muted); font-size: calc(1.8 * var(--u)); font-weight: 700;
 }
-.tc-sets > span { padding: calc(0.4 * var(--u)) calc(1.2 * var(--u)); border-radius: 8px; background: rgba(21, 59, 110, 0.08); }
+.tc-sets > span { padding: calc(0.3 * var(--u)) calc(0.9 * var(--u)); border-radius: 8px; background: rgba(21, 59, 110, 0.08); }
 .table-card.is-empty .tc-sets { visibility: hidden; }
 
 .offline {
@@ -439,11 +439,14 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
 
 <template id="tpl-table">
   <section class="card table-card">
-    <div class="tc-table"><span class="tc-table-label">Tisch</span><span class="tc-table-no nums" data-f="table"></span></div>
-    <div class="tc-head">
-      <span class="tc-name" data-f="name"></span>
-      <span data-f="phase"></span>
-      <span class="tc-alert nums" data-f="alert"></span>
+    <div class="tc-top">
+      <div class="tc-table"><span class="tc-table-label">Tisch</span><span class="tc-table-no nums" data-f="table"></span></div>
+      <div class="tc-head">
+        <span class="tc-name" data-f="name"></span>
+        <span data-f="phase"></span>
+        <span class="tc-alert nums" data-f="alert"></span>
+      </div>
+      <div class="tc-sets nums"></div>
     </div>
     <div class="bar bar-home" data-side="home">
       <span class="bar-player"><span class="bar-name" data-f="name"></span><span class="serve" title="Aufschlag"></span></span>
@@ -455,7 +458,6 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
       <span class="bar-sets nums" data-f="sets"></span>
       <span class="bar-points nums" data-f="points"></span>
     </div>
-    <div class="tc-sets nums"></div>
   </section>
 </template>
 
