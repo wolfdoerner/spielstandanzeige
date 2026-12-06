@@ -204,6 +204,18 @@ button, input { font: inherit; color: inherit; }
 }
 .bar-guest .serve { margin-left: 0; margin-right: auto; }
 .bar.is-serving .serve { opacity: 1; }
+/* Time-out wie bei SCORIX: weiße Karte mit „T“ vor dem Aufschlagpunkt, sobald die Seite es genommen hat.
+   Während es läuft, wird das Namensfeld petrol und die Karte größer. */
+.tmo {
+  display: none; flex: none; align-items: center; justify-content: center;
+  width: calc(1.5 * var(--u)); height: calc(2 * var(--u)); margin-left: auto; border-radius: 3px;
+  background: #fff; color: #000; font-size: calc(1.5 * var(--u)); font-weight: 800; line-height: 1;
+}
+.bar-guest .tmo { margin-left: 0; margin-right: auto; }
+.bar.has-timeout .tmo { display: flex; }
+.bar.has-timeout .serve { margin: 0; }
+.bar.is-timeout .tmo { width: calc(2.2 * var(--u)); height: calc(3 * var(--u)); font-size: calc(2.2 * var(--u)); }
+.bar.is-timeout, .is-cols .bar.is-timeout .bar-player { background: var(--cyan); }
 .bar-sets, .bar-points {
   flex: none; display: flex; align-items: center; justify-content: center;
   border-left: 1px solid var(--sb-divider); font-weight: 700; line-height: 1;
@@ -449,12 +461,12 @@ body.is-offline :is(.display, .overview) .card { opacity: 0.6; }
       <div class="tc-sets nums"></div>
     </div>
     <div class="bar bar-home" data-side="home">
-      <span class="bar-player"><span class="bar-name" data-f="name"></span><span class="serve" title="Aufschlag"></span></span>
+      <span class="bar-player"><span class="bar-name" data-f="name"></span><span class="tmo" title="Time-out genommen">T</span><span class="serve" title="Aufschlag"></span></span>
       <span class="bar-sets nums" data-f="sets"></span>
       <span class="bar-points nums" data-f="points"></span>
     </div>
     <div class="bar bar-guest" data-side="guest">
-      <span class="bar-player"><span class="bar-name" data-f="name"></span><span class="serve" title="Aufschlag"></span></span>
+      <span class="bar-player"><span class="bar-name" data-f="name"></span><span class="tmo" title="Time-out genommen">T</span><span class="serve" title="Aufschlag"></span></span>
       <span class="bar-sets nums" data-f="sets"></span>
       <span class="bar-points nums" data-f="points"></span>
     </div>
@@ -495,7 +507,9 @@ function fill(root, field, text) {
 }
 // Verkleinert die Schrift, bis ein langer Name ohne Abschneiden in sein Feld passt.
 function fitText(el) {
-  const key = `${el.textContent}|${el.className}|${innerWidth}x${innerHeight}`;
+  // Die Time-out-Karte im Balken nimmt dem Namen Platz weg, also gehört ihr Zustand zum Schlüssel.
+  const bar = el.closest(".bar");
+  const key = `${el.textContent}|${el.className}|${bar?.matches(".has-timeout")}|${bar?.matches(".is-timeout")}|${innerWidth}x${innerHeight}`;
   if (el.dataset.fit === key) return;
   el.style.fontSize = "";
   if (el.clientWidth === 0) return;
@@ -638,16 +652,31 @@ function setupDisplay() {
   }
 }
 
-function renderSide(bar, match, key, team, finished) {
+// SCORIX meldet je Seite nur, ob ihr Time-out genommen ist. Das laufende gehört der Seite, deren Meldung
+// zuletzt umsprang; ist beim ersten Blick auf das Spiel schon beides gesetzt, bleibt es offen.
+const timeoutFlags = new Map();
+function timeoutTaker(meetingId, match, t) {
+  const id = `${meetingId}|${match.name}`;
+  const now = { home: Boolean(match.home?.timeout), guest: Boolean(match.guest?.timeout) };
+  const prev = timeoutFlags.get(id);
+  let taker = prev ? prev.taker : now.home !== now.guest ? (now.home ? "home" : "guest") : null;
+  if (prev) for (const side of ["home", "guest"]) if (now[side] && !prev[side]) taker = side;
+  timeoutFlags.set(id, { ...now, taker });
+  return match.timerKind === "timeout" && (match.timerUntil ?? 0) > t ? taker : null;
+}
+
+function renderSide(bar, match, key, team, finished, timeoutSide) {
   const players = key === "home" ? match.homePlayers : match.guestPlayers;
   const nameEl = bar.querySelector('[data-f="name"]');
   setText(nameEl, playerLabel(players, team));
   nameEl.classList.toggle("is-double", (players ?? []).filter(Boolean).length > 1);
-  fitText(nameEl);
   fill(bar, "sets", String(sts(match[key])));
   fill(bar, "points", finished ? "" : String(pts(match[key])));
   bar.classList.toggle("is-serving", !finished && match.server === key);
   bar.classList.toggle("is-winner", match.winner === key);
+  bar.classList.toggle("has-timeout", Boolean(match[key]?.timeout));
+  bar.classList.toggle("is-timeout", timeoutSide === key);
+  fitText(nameEl);
 }
 
 function renderTable(card, meeting, match, t, past) {
@@ -662,8 +691,9 @@ function renderTable(card, meeting, match, t, past) {
   fill(head, "name", match.name);
   fill(head, "phase", phaseText(match, phase));
   fill(head, "alert", alertText(match, phase, t));
-  renderSide(card.querySelector('[data-side="home"]'), match, "home", meeting.homeTeam, finished);
-  renderSide(card.querySelector('[data-side="guest"]'), match, "guest", meeting.guestTeam, finished);
+  const timeoutSide = finished ? null : timeoutTaker(meeting.meetingId, match, t);
+  renderSide(card.querySelector('[data-side="home"]'), match, "home", meeting.homeTeam, finished, timeoutSide);
+  renderSide(card.querySelector('[data-side="guest"]'), match, "guest", meeting.guestTeam, finished, timeoutSide);
   renderSetList(card.querySelector(".tc-sets"), finishedSets(match));
 }
 // Gespielte Sätze unter der Tafel (nur bei Tischen nebeneinander sichtbar).
